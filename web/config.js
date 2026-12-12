@@ -8,6 +8,6 @@ window.CONFIG = {
   },
   downloads: {
     win: 'https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-de-Reunioes-Windows.exe',
-    mac: ''  // preenchido quando o instalador do Mac for publicado
+    mac: 'https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-de-Reunioes-Mac.dmg'
   }
 };
