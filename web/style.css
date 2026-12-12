@@ -234,3 +234,15 @@ kbd{font:700 11px var(--ui);border:1px solid var(--line2);border-radius:5px;padd
 @media(max-width:1280px){.main{grid-template-columns:300px minmax(0,1fr) 340px}.setwrap{grid-template-columns:170px minmax(0,1fr) 320px}}
 @media(max-width:1000px){body{overflow:auto}.app{height:auto;min-height:100%}.main{grid-template-columns:1fr}.lib{max-height:60vh}.side{border-left:0;border-top:1px solid var(--line);order:-1}.setwrap,.cols,.dl,.deck,.stat{grid-template-columns:1fr}.setnav{flex-direction:row;flex-wrap:wrap;border:0}.foot{white-space:normal;padding:6px}.dlg.wide{height:auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.galto{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.galto .nm{font-size:13px;font-weight:700;color:var(--ink)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.gal button{aspect-ratio:16/9;padding:0;border-radius:8px;border:2px solid transparent;background:var(--field) center/cover;position:relative;overflow:hidden;min-height:0}
+.gal button span{position:absolute;inset:auto 0 0 0;padding:14px 6px 4px;font-size:11px;font-weight:600;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.75));text-align:left}
+.gal button.on{border-color:var(--acc)}
+.gal button:hover{border-color:var(--line2)}
+.gal button.on:hover{border-color:var(--acc)}
+#galCred{margin:6px 0 0;padding-left:18px;font-size:12px;line-height:1.5}
+#galCred a{color:inherit}
+#galTo{margin:0;flex:1;min-width:320px}

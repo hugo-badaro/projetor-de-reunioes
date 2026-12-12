@@ -34,7 +34,9 @@ function imgPut(data, id = uid('i')) {
   else toast('Este navegador não guarda fotos: elas somem ao fechar.');
   return id;
 }
-const imgURL = id => (id && IMG.get(id)) || '';
+const imgURL = id => !id ? '' : id.startsWith('fundos/') ? id : IMG.get(id) || '';  // fundos/ = foto da galeria que vem com o app
+const FUNDOS = window.FUNDOS || [];
+let galTo = 'wait';
 
 // ---------- configurações ----------
 const THEMES = {
@@ -50,7 +52,7 @@ const THEMES = {
 const FONTS = {montserrat: ['Montserrat', 'Montserrat (moderna)'], sans3: ['Source Sans 3', 'Source Sans (clássica)'], nunito: ['Nunito', 'Nunito (suave)'], lora: ['Lora', 'Lora (com serifa)'], serif4: ['Source Serif 4', 'Source Serif (tradicional)']};
 const UIFONTS = {manrope: 'Manrope', inter: 'Inter', sans3: 'Source Sans'};
 const UICOLORS = {azul: ['Azul', '#2a4cb0'], vinho: ['Vinho', '#8a2a3e'], verde: ['Verde', '#1f6f5c'], grafite: ['Grafite', '#3c414b']};
-const TEMPLE = '<path d="M4 21 58 13l2 8L6 29z"/><path d="M11 29v25h42V24"/><path d="M15 34h9v9h-9zM19.5 34v9M15 38.5h9M40 33h9v9h-9zM44.5 33v9M40 37.5h9"/><path d="M27 31h10v23H27zM32 31v23M30.5 42v2M33.5 42v2"/><path d="M14 49h10M15 49v5M23 49v5M40 49h10M41 49v5M49 49v5M3 54h58"/>';
+const TEMPLE = '<path d="M4 13h56v8H4z"/><path d="M11 21v33h42V21"/><path d="M15 34h9v9h-9zM19.5 34v9M15 38.5h9M40 33h9v9h-9zM44.5 33v9M40 37.5h9"/><path d="M27 31h10v23H27zM32 31v23M30.5 42v2M33.5 42v2"/><path d="M14 49h10M15 49v5M23 49v5M40 49h10M41 49v5M49 49v5M3 54h58"/>';
 const SYMBOLS = {
   templo: ['Templo', TEMPLE, 64],
   cruz: ['Cruz', '<path d="M24 5v38M13 16h22"/>', 48],
@@ -416,6 +418,7 @@ function openM(id) {$('#' + id).classList.add('show')}
 function closeM(id) {$('#' + id).classList.remove('show')}
 $$('.modal').forEach(m => m.addEventListener('click', e => {if (e.target === m || e.target.closest('[data-close]')) m.classList.remove('show')}));
 function openLink(url) {if (IS_APP) window.desktop.openExternal(url); else window.open(url, '_blank', 'noopener')}
+document.addEventListener('click', e => {const l = e.target.closest('a[data-ext]'); if (l) {e.preventDefault(); openLink(l.href)}});
 const waLink = text => `https://wa.me/${C.suggest.whatsapp}?text=${encodeURIComponent(text)}`;
 const mailLink = (subj, text) => `mailto:${C.suggest.email}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(text)}`;
 function pickFile(accept) {
@@ -597,6 +600,11 @@ function renderSettings() {
   $('#fonts').innerHTML = Object.entries(FONTS).map(([k, [f, n]]) => `<button data-font="${k}" class="${S.font === k ? 'on' : ''}" style="font-family:'${f}'">${n}</button>`).join('');
   $('#symbols').innerHTML = [['none', 'Nenhum', ''], ...Object.entries(SYMBOLS).map(([k, s]) => [k, s[0], s]), ['logo', 'Logotipo', '']]
     .map(([k, n, s]) => `<button data-sym="${k}" class="${S.symbol === k ? 'on' : ''}"${k === 'logo' && !imgURL(S.logo) ? ' disabled title="Envie um logotipo primeiro"' : ''}>${s ? `<svg class="i" viewBox="0 0 ${s[2]} ${s[2]}" style="stroke-width:${s[2] / 12}">${s[1]}</svg>` : ''}${n}</button>`).join('');
+  const TO = {wait: 'Espera', song: 'Hinos', bible: 'Bíblia', deck: 'Slides', all: 'Todas'};
+  $('#galTo').innerHTML = Object.entries(TO).map(([k, n]) => `<button data-galto="${k}" class="${galTo === k ? 'on' : ''}">${n}</button>`).join('');
+  const sel = galTo === 'all' ? null : S.img[galTo];
+  $('#gallery').innerHTML = FUNDOS.map(f => `<button data-gal="${f.k}" class="${sel === 'fundos/' + f.k + '.jpg' ? 'on' : ''}" style="background-image:url('fundos/${f.k}-p.jpg')" title="${esc(f.n)} · Foto: ${esc(f.autor || 'Wikimedia Commons')} (${esc(f.licenca)})"><span>${esc(f.n)}</span></button>`).join('');
+  if (!$('#galCred').children.length) $('#galCred').innerHTML = FUNDOS.map(f => `<li>${esc(f.n)}: ${esc(f.autor || 'autor no Wikimedia Commons')}, ${esc(f.licenca)} · <a href="${esc(f.fonte)}" data-ext>ver original</a></li>`).join('');
   for (const k of ['wait', 'song', 'bible', 'deck']) $('#th-' + k).style.backgroundImage = imgURL(S.img[k]) ? `url("${imgURL(S.img[k])}")` : '';
   $('#th-logo').style.backgroundImage = imgURL(S.logo) ? `url("${imgURL(S.logo)}")` : '';
   paint($('#pvWait'), 'wait');
@@ -617,6 +625,12 @@ $('#mSet').addEventListener('click', async e => {
   if (b.dataset.theme) {S.theme = b.dataset.theme; applyS()}
   if (b.dataset.font) {S.font = b.dataset.font; applyS(); document.fonts?.ready.then(() => applyS())}
   if (b.dataset.sym) {S.symbol = b.dataset.sym; applyS()}
+  if (b.dataset.galto) {galTo = b.dataset.galto; renderSettings()}
+  if (b.dataset.gal) {
+    const id = 'fundos/' + b.dataset.gal + '.jpg';
+    S.img = galTo === 'all' ? {...S.img, wait: id, song: id, bible: id, deck: id} : {...S.img, [galTo]: id};
+    applyS(); gcImages(); toast('Fundo aplicado');
+  }
   if (b.dataset.img) {
     const k = b.dataset.img, data = await pickImage(k === 'logo' ? 900 : 1920, k === 'logo'); if (!data) return;
     if (k === 'logo') {S.logo = imgPut(data); S.symbol = 'logo'} else S.img = {...S.img, [k]: imgPut(data)};

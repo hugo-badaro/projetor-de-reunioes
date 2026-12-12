@@ -16,7 +16,7 @@ function telaoOptions() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 1000, minHeight: 640, backgroundColor: '#0b1430', title: 'Projetor de Reuniões',
+    width: 1440, height: 900, minWidth: 1000, minHeight: 640, backgroundColor: '#0b1430', title: 'Projetor de Reuniões', icon: path.join(__dirname, '..', 'web', 'icon-512.png'),
     autoHideMenuBar: true, show: false,
     webPreferences: {preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false}
   });
