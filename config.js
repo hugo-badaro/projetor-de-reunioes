@@ -7,6 +7,6 @@ window.CONFIG = {
   },
   downloads: {
     win: 'https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-do-Culto-Windows.exe',
-    mac: 'https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-do-Culto-Mac.dmg'
+    mac: ''  // 'https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-do-Culto-Mac.dmg' quando o build do Mac sair
   }
 };
