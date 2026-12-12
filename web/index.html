@@ -1,18 +1,20 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-color="azul" data-ui="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Projetor do Culto</title>
-<meta name="description" content="Projete hinos, louvores e a Bíblia no telão da igreja. Gratuito, funciona offline. Criado pelo Auditório Evangélico de Manaus.">
-<meta name="theme-color" content="#16131a">
+<title>Projetor de Reuniões</title>
+<meta name="description" content="Projete hinos, louvores, a Bíblia e seus próprios slides no telão da igreja. Gratuito, funciona offline. Criado pelo Auditório Evangélico de Manaus.">
+<meta name="theme-color" content="#14213f">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="stage.css">
+<script>try{const s=JSON.parse(localStorage.getItem('pc.settings')||'{}');document.documentElement.dataset.color=s.uiColor||'azul';document.documentElement.dataset.ui=s.uiMode||'dark';document.documentElement.dataset.uifont=s.uiFont||'manrope'}catch{}</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-temple" viewBox="0 0 64 64"><path d="M4 21 58 13l2 8L6 29z"/><path d="M11 29v25h42V24"/><path d="M15 34h9v9h-9zM19.5 34v9M15 38.5h9M40 33h9v9h-9zM44.5 33v9M40 37.5h9"/><path d="M27 31h10v23H27zM32 31v23M30.5 42v2M33.5 42v2"/><path d="M14 49h10M15 49v5M23 49v5M40 49h10M41 49v5M49 49v5M3 54h58"/></symbol>
  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -34,18 +36,19 @@
  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></symbol>
  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/></symbol>
- <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
- <symbol id="i-cross" viewBox="0 0 24 24"><path d="M12 2v20M6 8h12"/></symbol>
+ <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+ <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+ <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z"/></symbol>
 </svg>
 
 <div class="app">
  <header class="top">
-  <div class="brand"><span class="mark"><svg class="i"><use href="#i-cross"/></svg></span><div><b>Projetor do Culto</b><small id="brandChurch">Auditório Evangélico</small></div></div>
+  <div class="brand"><span class="mark"><svg class="temple"><use href="#i-temple"/></svg></span><div><b>Projetor de Reuniões</b><small id="brandChurch">Auditório Evangélico</small></div></div>
   <span class="pill" id="pill" title="Situação da janela do telão"><i></i><span>Telão desconectado</span></span>
   <button id="bDown" class="ghost" hidden><svg class="i"><use href="#i-download"/></svg>Baixar app</button>
   <button id="bHelp" class="ghost icon" title="Ajuda e atalhos (?)"><svg class="i"><use href="#i-help"/></svg></button>
-  <button id="bSet" title="Personalizar igreja, tela de espera e fundos"><svg class="i"><use href="#i-gear"/></svg>Personalizar</button>
+  <button id="bSet" title="Personalizar igreja, aparência e telão"><svg class="i"><use href="#i-gear"/></svg>Personalizar</button>
   <button id="bWin" title="Abre a janela do telão (tecla T)"><svg class="i"><use href="#i-monitor"/></svg>Abrir telão</button>
   <button id="bFull" class="pri" title="Projeta nesta tela (tecla F)"><svg class="i"><use href="#i-max"/></svg>Tela cheia</button>
  </header>
@@ -53,7 +56,7 @@
  <div class="main">
   <aside class="lib">
    <nav class="seg" id="tabs">
-    <button data-tab="hinos" class="on">Hinário</button><button data-tab="louvores">Louvores</button><button data-tab="minhas">Minhas</button><button data-tab="biblia">Bíblia</button>
+    <button data-tab="hinos" class="on">Hinário</button><button data-tab="louvores">Louvores</button><button data-tab="minhas">Minhas</button><button data-tab="conteudos" title="Avisos, estudos, imagens e slides criados por você">Slides</button><button data-tab="biblia">Bíblia</button>
    </nav>
    <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="Buscar"></div>
    <div class="libbar" id="libbar"></div>
@@ -78,60 +81,100 @@
     <button id="bWait" title="Tecla E"><svg class="i"><use href="#i-home"/></svg>Espera</button>
    </div>
    <div class="mon"><h3><i class="dot"></i>Próximo</h3><div class="next"><div class="screen" id="nextScr"></div><div class="meta" id="nextMeta"></div></div></div>
-   <div class="box"><h3>Ordem do culto <button id="bClearQ" class="ghost">Limpar</button></h3><div class="order" id="order"></div></div>
-   <p class="hint">Escolha o próximo hino ou passagem à vontade: o telão só muda quando você clicar numa estrofe ou usar <kbd>→</kbd> <kbd>←</kbd>.</p>
+   <div class="box"><h3>Ordem da reunião <button id="bClearQ" class="ghost">Limpar</button></h3>
+    <select id="meeting" aria-label="Tipo de reunião"></select>
+    <div class="order" id="order"></div></div>
+   <p class="hint">Escolha o próximo hino, passagem ou slide à vontade: o telão só muda quando você clicar numa tela ou usar <kbd>→</kbd> <kbd>←</kbd>.</p>
   </aside>
  </div>
 
- <footer class="foot">Criado pelo <b>Auditório Evangélico de Manaus</b> · Toda honra e toda glória sejam dadas ao nosso Senhor Jesus!</footer>
+ <footer class="foot"><span>Criado pelo <b>Auditório Evangélico de Manaus</b> · Toda honra e toda glória sejam dadas ao nosso Senhor Jesus!</span><button class="ghost" id="bRep" title="Hinos e versículos mais usados"><svg class="i" style="width:13px;height:13px"><use href="#i-chart"/></svg>Relatórios</button></footer>
 </div>
 
 <!-- Personalizar -->
 <div class="modal" id="mSet"><div class="dlg wide" role="dialog" aria-label="Personalizar">
  <header><h2>Personalizar</h2><button class="ghost icon" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
- <div class="body"><div class="settings">
-  <div style="display:grid;gap:14px">
-   <fieldset class="fs"><legend>Sua igreja</legend>
-    <div class="cols"><label>Nome da igreja<input data-s="church" maxlength="80"></label><label>Cidade / localidade<input data-s="place" maxlength="80"></label></div>
-   </fieldset>
-   <fieldset class="fs"><legend>Tela de espera</legend>
-    <label>Título grande (vazio = nome da igreja)<input data-s="waitTitle" maxlength="80"></label>
-    <label>Mensagem ou versículo<textarea data-s="waitText" rows="3" maxlength="400"></textarea></label>
-    <label>Referência<input data-s="waitRef" maxlength="60"></label>
-    <label>Símbolo</label><div class="chips" id="symbols"></div>
-    <div class="imgpick"><span class="th" id="thLogo"></span><button data-img="logo"><svg class="i"><use href="#i-upload"/></svg>Enviar logotipo</button><button class="ghost" data-imgdel="logo">Remover</button></div>
-    <p class="note">O logotipo aparece no lugar do símbolo. Use PNG com fundo transparente.</p>
-   </fieldset>
-   <fieldset class="fs"><legend>Fundo</legend>
-    <div class="sw" id="themes"></div>
-    <div class="imgpick"><span class="th" id="thBg"></span><button data-img="bg"><svg class="i"><use href="#i-upload"/></svg>Usar imagem de fundo</button><button class="ghost" data-imgdel="bg">Remover</button></div>
-    <label>Escurecer a imagem: <span id="dimv"></span><input type="range" data-s="bgDim" min="0" max="85"></label>
-    <label class="chk"><input type="checkbox" data-s="bgOnText">Usar a imagem também atrás das letras (senão só na tela de espera)</label>
-   </fieldset>
-   <fieldset class="fs"><legend>Letras no telão</legend>
-    <div class="cols">
-     <label>Fonte<select data-s="font"><option value="sans">Sem serifa (mais legível)</option><option value="serif">Com serifa (clássica)</option></select></label>
-     <label>Tamanho: <span id="sizev"></span><input type="range" data-s="size" min="60" max="130"></label>
-    </div>
-    <label class="chk"><input type="checkbox" data-s="upper">Tudo em MAIÚSCULAS</label>
-    <label class="chk"><input type="checkbox" data-s="showInfo">Mostrar número e título do hino no alto da tela</label>
-   </fieldset>
-   <fieldset class="fs"><legend>Cópia de segurança</legend>
-    <p class="note">Salva suas configurações, imagens, músicas e a ordem do culto num arquivo. Serve também para levar tudo para outro computador.</p>
-    <div class="chips"><button id="bExport"><svg class="i"><use href="#i-download"/></svg>Exportar arquivo</button><button id="bImport"><svg class="i"><use href="#i-upload"/></svg>Importar arquivo</button><button class="ghost" id="bReset">Restaurar padrão</button></div>
-   </fieldset>
+ <div class="setwrap">
+  <nav class="setnav" id="setnav">
+   <button data-sec="igreja" class="on">Igreja</button><button data-sec="app">Aparência do app</button><button data-sec="telao">Fundos e imagens</button><button data-sec="letras">Letras no telão</button><button data-sec="espera">Tela de espera</button><button data-sec="backup">Cópia de segurança</button>
+  </nav>
+  <div class="setpane">
+   <section data-sec="igreja" class="on">
+    <fieldset class="fs"><legend>Sua igreja</legend>
+     <label>Nome da igreja<input data-s="church" maxlength="80"></label>
+     <label>Cidade / localidade<input data-s="place" maxlength="80"></label>
+     <p class="note">Aparecem no alto do painel e na tela de espera.</p>
+    </fieldset>
+    <fieldset class="fs"><legend>Tipos de reunião</legend>
+     <label>Um por linha<textarea data-s="meetings" rows="7"></textarea></label>
+     <p class="note">Aparecem na lista “Ordem da reunião” e nos relatórios.</p>
+    </fieldset>
+   </section>
+   <section data-sec="app">
+    <fieldset class="fs"><legend>Modo</legend><div class="chips" id="uiModes"></div></fieldset>
+    <fieldset class="fs"><legend>Cor do painel</legend><div class="sw" id="uiColors"></div></fieldset>
+    <fieldset class="fs"><legend>Fonte do painel</legend><div class="chips" id="uiFonts"></div></fieldset>
+   </section>
+   <section data-sec="telao">
+    <fieldset class="fs"><legend>Fundo do telão</legend><div class="sw" id="themes"></div></fieldset>
+    <fieldset class="fs"><legend>Fotos de fundo</legend>
+     <p class="note">Escolha uma foto para cada situação. Sem foto, vale o fundo acima.</p>
+     <div class="imgpick"><span class="nm">Tela de espera</span><span class="th" id="th-wait"></span><button data-img="wait"><svg class="i"><use href="#i-upload"/></svg>Escolher</button><button class="ghost" data-imgdel="wait">Remover</button></div>
+     <div class="imgpick"><span class="nm">Hinos e louvores</span><span class="th" id="th-song"></span><button data-img="song"><svg class="i"><use href="#i-upload"/></svg>Escolher</button><button class="ghost" data-imgdel="song">Remover</button></div>
+     <div class="imgpick"><span class="nm">Bíblia</span><span class="th" id="th-bible"></span><button data-img="bible"><svg class="i"><use href="#i-upload"/></svg>Escolher</button><button class="ghost" data-imgdel="bible">Remover</button></div>
+     <div class="imgpick"><span class="nm">Slides próprios</span><span class="th" id="th-deck"></span><button data-img="deck"><svg class="i"><use href="#i-upload"/></svg>Escolher</button><button class="ghost" data-imgdel="deck">Remover</button></div>
+     <label>Escurecer as fotos para o texto ler bem: <span id="dimv"></span><input type="range" data-s="bgDim" min="0" max="85"></label>
+    </fieldset>
+   </section>
+   <section data-sec="letras">
+    <fieldset class="fs"><legend>Fonte do telão</legend><div class="chips" id="fonts"></div></fieldset>
+    <fieldset class="fs"><legend>Tamanho</legend>
+     <label>Hinos e louvores: <span id="sizev"></span><input type="range" data-s="size" min="60" max="130"></label>
+     <label>Bíblia: <span id="sizebv"></span><input type="range" data-s="sizeBible" min="60" max="150"></label>
+     <label>Slides próprios: <span id="sizedv"></span><input type="range" data-s="sizeDeck" min="60" max="150"></label>
+    </fieldset>
+    <fieldset class="fs"><legend>Estilo</legend>
+     <label>Espessura da letra<select data-s="weight"><option value="500">Normal</option><option value="650">Seminegrito (recomendado)</option><option value="780">Negrito</option></select></label>
+     <label class="chk"><input type="checkbox" data-s="upper">Tudo em MAIÚSCULAS</label>
+     <label class="chk"><input type="checkbox" data-s="showInfo">Mostrar número e título do hino no alto da tela</label>
+    </fieldset>
+   </section>
+   <section data-sec="espera">
+    <fieldset class="fs"><legend>Textos</legend>
+     <label>Título grande (vazio = nome da igreja)<input data-s="waitTitle" maxlength="80"></label>
+     <label>Mensagem ou versículo<textarea data-s="waitText" rows="3" maxlength="400"></textarea></label>
+     <label>Referência<input data-s="waitRef" maxlength="60"></label>
+     <label class="chk"><input type="checkbox" data-s="showMeeting">Mostrar o tipo da reunião (ex.: Reunião de oração)</label>
+    </fieldset>
+    <fieldset class="fs"><legend>Símbolo</legend>
+     <div class="chips" id="symbols"></div>
+     <div class="imgpick"><span class="th" id="th-logo" style="background-size:contain;background-repeat:no-repeat"></span><button data-img="logo"><svg class="i"><use href="#i-upload"/></svg>Enviar logotipo</button><button class="ghost" data-imgdel="logo">Remover</button></div>
+     <p class="note">O logotipo aparece no lugar do símbolo. Use PNG com fundo transparente.</p>
+    </fieldset>
+   </section>
+   <section data-sec="backup">
+    <fieldset class="fs"><legend>Cópia de segurança</legend>
+     <p class="note">Salva configurações, fotos, músicas, slides e a ordem da reunião num arquivo. Serve também para levar tudo para outro computador.</p>
+     <div class="chips"><button id="bExport"><svg class="i"><use href="#i-download"/></svg>Exportar arquivo</button><button id="bImport"><svg class="i"><use href="#i-upload"/></svg>Importar arquivo</button></div>
+    </fieldset>
+    <fieldset class="fs"><legend>Restaurar</legend>
+     <p class="note">Volta a aparência ao padrão. Suas músicas, slides e a ordem da reunião ficam.</p>
+     <div class="chips"><button class="ghost" id="bReset">Restaurar aparência padrão</button></div>
+    </fieldset>
+   </section>
   </div>
-  <div class="pv">
+  <div class="setpv">
    <label>Tela de espera</label><div class="screen" id="pvWait"></div>
-   <label>Letra no telão</label><div class="screen" id="pvText"></div>
+   <label>Hino no telão</label><div class="screen" id="pvText"></div>
+   <label>Bíblia no telão</label><div class="screen" id="pvBible"></div>
    <p class="note">As mudanças são salvas e aparecem no telão na hora.</p>
   </div>
- </div></div>
+ </div>
  <footer><button class="pri" data-close>Pronto</button></footer>
 </div></div>
 
 <!-- Editor de música -->
-<div class="modal" id="mEd"><div class="dlg wide" role="dialog" aria-label="Música">
+<div class="modal" id="mEd"><div class="dlg wide" role="dialog" aria-label="Música" style="height:auto">
  <header><h2 id="edTitle">Nova música</h2><button class="ghost icon" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
  <div class="body"><div class="cols">
   <div style="display:grid;gap:12px;align-content:start">
@@ -147,8 +190,33 @@
  <footer><button class="ghost" id="edDel" hidden><svg class="i"><use href="#i-trash"/></svg>Excluir</button><span class="sp"></span><button data-close>Cancelar</button><button id="edSend"><svg class="i"><use href="#i-send"/></svg>Salvar e sugerir ao Auditório</button><button class="pri" id="edSave"><svg class="i"><use href="#i-check"/></svg>Salvar</button></footer>
 </div></div>
 
-<!-- Sugestão -->
-<div class="modal" id="mSend"><div class="dlg" role="dialog" aria-label="Enviar sugestão">
+<!-- Editor de slides próprios -->
+<div class="modal" id="mDeck"><div class="dlg wide" role="dialog" aria-label="Slides">
+ <header><h2>Slides próprios</h2><button class="ghost icon" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
+ <div class="body">
+  <label>Nome da apresentação<input id="dkT" maxlength="100" placeholder="Ex.: Avisos da semana · Estudo de Romanos 8"></label>
+  <div class="deck">
+   <div style="display:grid;gap:8px;align-content:start">
+    <div class="dthumbs" id="dkThumbs"></div>
+    <button id="dkAdd"><svg class="i"><use href="#i-plus"/></svg>Novo slide</button>
+   </div>
+   <div class="cols">
+    <div style="display:grid;gap:12px;align-content:start">
+     <label>Modelo</label><div class="chips" id="dkLay"></div>
+     <label>Título (opcional)<input id="dkST" maxlength="120"></label>
+     <label>Texto (opcional)<textarea id="dkTx" rows="8" maxlength="1500"></textarea></label>
+     <div class="imgpick"><span class="th" id="dkTh"></span><button id="dkImg"><svg class="i"><use href="#i-image"/></svg>Escolher imagem</button><button class="ghost" id="dkImgDel">Remover</button></div>
+     <div class="chips"><button class="ghost" id="dkUp"><svg class="i"><use href="#i-up"/></svg>Subir</button><button class="ghost" id="dkDown"><svg class="i"><use href="#i-down"/></svg>Descer</button><button class="ghost" id="dkDup"><svg class="i"><use href="#i-copy"/></svg>Duplicar</button><button class="ghost" id="dkRm"><svg class="i"><use href="#i-trash"/></svg>Excluir slide</button></div>
+    </div>
+    <div style="display:grid;gap:10px;align-content:start"><label>Prévia</label><div class="screen" id="pvDeck"></div><p class="note">Use para avisos, estudos, esboços da pregação, fotos e informações. Cada slide vira uma tela.</p></div>
+   </div>
+  </div>
+ </div>
+ <footer><button class="ghost" id="dkDel"><svg class="i"><use href="#i-trash"/></svg>Excluir apresentação</button><span class="sp"></span><button data-close>Cancelar</button><button class="pri" id="dkSave"><svg class="i"><use href="#i-check"/></svg>Salvar</button></footer>
+</div></div>
+
+<!-- Sugestão de música -->
+<div class="modal" id="mSend"><div class="dlg" role="dialog" aria-label="Sugerir música">
  <header><h2>Sugerir música</h2><button class="ghost icon" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
  <div class="body">
   <p class="note" style="font-size:14px;color:var(--ink)">A letra vai para o Auditório Evangélico de Manaus. Se aprovada, entra no sistema para todas as igrejas na próxima atualização.</p>
@@ -156,7 +224,26 @@
   <div class="cols"><label>Sua igreja<input id="sdChurch"></label><label>Cidade<input id="sdPlace"></label></div>
   <label>Seu nome e contato (opcional)<input id="sdWho"></label>
  </div>
- <footer><span class="sp"></span><button id="sdMail"><svg class="i"><use href="#i-send"/></svg>Enviar por e-mail</button><button class="pri" id="sdWa"><svg class="i"><use href="#i-send"/></svg>Enviar por WhatsApp</button></footer>
+ <footer><span class="sp"></span><button id="sdMail"><svg class="i"><use href="#i-send"/></svg>Enviar por e-mail</button><button class="pri" id="sdWa"><svg class="i"><use href="#i-chat"/></svg>Enviar por WhatsApp</button></footer>
+</div></div>
+
+<!-- Pedido de ajuste -->
+<div class="modal" id="mFb"><div class="dlg" role="dialog" aria-label="Pedir ajuste ou melhoria">
+ <header><h2>Pedir ajuste ou melhoria</h2><button class="ghost icon" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
+ <div class="body">
+  <p class="note" style="font-size:14px;color:var(--ink)">Encontrou um erro, falta algum hino ou tem uma ideia? Conte para a equipe do Auditório Evangélico de Manaus.</p>
+  <label>O que você precisa<textarea id="fbTxt" rows="6" placeholder="Ex.: o hino 245 está com a 3ª estrofe errada…"></textarea></label>
+  <div class="cols"><label>Sua igreja<input id="fbChurch"></label><label>Seu nome e contato<input id="fbWho"></label></div>
+  <p class="note" id="fbContact"></p>
+ </div>
+ <footer><span class="sp"></span><button id="fbMail"><svg class="i"><use href="#i-send"/></svg>Enviar por e-mail</button><button class="pri" id="fbWa"><svg class="i"><use href="#i-chat"/></svg>Enviar por WhatsApp</button></footer>
+</div></div>
+
+<!-- Relatórios -->
+<div class="modal" id="mRep"><div class="dlg wide" role="dialog" aria-label="Relatórios" style="height:auto">
+ <header><h2>Relatórios de uso</h2><select id="repP" style="width:auto"><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="365">Último ano</option><option value="0">Desde o início</option></select><select id="repM" style="width:auto"></select><button class="ghost icon" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
+ <div class="body" id="repBody"></div>
+ <footer><p class="note" style="margin-right:auto">Contado neste computador, cada vez que um hino, louvor, slide ou versículo vai ao telão.</p><button class="ghost" id="repClear">Zerar relatórios</button><button class="pri" data-close>Fechar</button></footer>
 </div></div>
 
 <!-- Baixar -->
@@ -176,19 +263,18 @@
  <div class="body">
   <div class="steps" style="margin:0">
    <div><b>1</b><p>Ligue o projetor como <b>segunda tela (estender)</b> e clique em <b>Abrir telão</b>.<br><small>No aplicativo, o telão abre sozinho em tela cheia no projetor. No navegador, arraste a janela até o projetor e dê dois cliques nela.</small></p></div>
-   <div><b>2</b><p>Monte a <b>ordem do culto</b> com o botão <b>+</b> ao lado de cada hino.</p></div>
-   <div><b>3</b><p>Clique numa estrofe para mandá-la ao telão e avance com <kbd>→</kbd> ou com o passador de slides.<br><small>Enquanto isso, pode procurar o próximo hino ou passagem: o telão não muda até você mandar.</small></p></div>
+   <div><b>2</b><p>Monte a <b>ordem da reunião</b> com o botão <b>+</b> ao lado de cada hino, passagem ou slide.</p></div>
+   <div><b>3</b><p>Clique numa tela para mandá-la ao telão e avance com <kbd>→</kbd> ou com o passador de slides.<br><small>Enquanto isso, pode procurar o próximo item: o telão não muda até você mandar.</small></p></div>
   </div>
   <div class="keys">
-   <span><kbd>→</kbd> <kbd>Espaço</kbd> <kbd>PgDn</kbd></span><span>Próxima tela (no fim, segue para o próximo da ordem do culto)</span>
+   <span><kbd>→</kbd> <kbd>Espaço</kbd> <kbd>PgDn</kbd></span><span>Próxima tela (no fim, segue para o próximo da ordem da reunião)</span>
    <span><kbd>←</kbd> <kbd>PgUp</kbd></span><span>Tela anterior</span>
    <span><kbd>1</kbd>…<kbd>9</kbd></span><span>Vai direto para a estrofe</span>
-   <span><kbd>B</kbd></span><span>Tela preta</span>
-   <span><kbd>L</kbd></span><span>Sem texto (só o fundo)</span>
-   <span><kbd>E</kbd></span><span>Tela de espera</span>
+   <span><kbd>B</kbd> · <kbd>L</kbd> · <kbd>E</kbd></span><span>Tela preta · sem texto · tela de espera</span>
    <span><kbd>/</kbd></span><span>Buscar</span>
    <span><kbd>T</kbd> · <kbd>F</kbd></span><span>Abrir telão · tela cheia aqui</span>
   </div>
+  <div class="chips"><button id="bFb"><svg class="i"><use href="#i-chat"/></svg>Pedir ajuste ou melhoria</button><button id="bRep2"><svg class="i"><use href="#i-chart"/></svg>Relatórios de uso</button></div>
   <div class="credit"><p>Criado pelo <b>Auditório Evangélico de Manaus</b>.</p><p>Toda honra e toda glória sejam dadas ao nosso Senhor Jesus!</p></div>
   <p class="note">Texto bíblico: Bíblia Livre (BLIVRE), © 2018 Diego Santos, Mario Sérgio e Marco Teles, licença CC BY 3.0 BR. Hinário: Hinos e Cânticos. <span id="ver"></span></p>
  </div>

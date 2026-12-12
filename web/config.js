@@ -1,12 +1,13 @@
-// Ajuste aqui os contatos que recebem sugestões de músicas e o endereço dos downloads.
+// Contatos que recebem sugestões de músicas e pedidos de ajuste, e endereço dos downloads.
 window.CONFIG = {
-  version: '1.0.0',
+  version: '1.1.0',
   suggest: {
-    whatsapp: '',               // só números com DDI e DDD, ex.: '5592999999999' (vazio = esconde o botão)
+    whatsapp: '5592994337438',          // só números, com DDI e DDD (vazio = esconde o botão)
+    whatsappLabel: '(92) 99433-7438',
     email: 'hbueno150@gmail.com'
   },
   downloads: {
-    win: 'https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-do-Culto-Windows.exe',
-    mac: ''  // 'https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-do-Culto-Mac.dmg' quando o build do Mac sair
+    win: 'https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-de-Reunioes-Windows.exe',
+    mac: ''  // preenchido quando o instalador do Mac for publicado
   }
 };

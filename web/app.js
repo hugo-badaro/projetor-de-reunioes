@@ -1,7 +1,7 @@
-/* Projetor do Culto — painel do operador.
-   O telão (prévia, tela cheia e janela do projetor) é desenhado sempre por paint(); o que está "no ar"
-   (live) é independente do que está aberto no centro (cur), para o operador preparar o próximo item. */
-{
+/* Projetor de Reuniões — painel do operador.
+   O telão (prévia, tela cheia e janela do projetor) é sempre desenhado por paint(). O que está "no ar" (live)
+   é independente do que está aberto no centro (cur): o operador prepara o próximo item sem mexer no telão. */
+(async () => {
 const D = window.DATA || {hinos: [], louvores: [], biblia: []};
 const C = window.CONFIG || {suggest: {}, downloads: {}};
 const IS_APP = !!window.desktop;
@@ -10,41 +10,84 @@ const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+let tt; const toast = msg => {const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2800)};
 const store = {
   get(k, d) {try {const v = localStorage.getItem('pc.' + k); return v == null ? d : JSON.parse(v)} catch {return d}},
-  set(k, v) {try {localStorage.setItem('pc.' + k, JSON.stringify(v)); return true} catch {toast('Não foi possível salvar: memória do navegador cheia. Use imagens menores.'); return false}}
+  set(k, v) {try {localStorage.setItem('pc.' + k, JSON.stringify(v)); return true} catch {toast('Não foi possível salvar: memória cheia.'); return false}}
 };
+
+// ---------- fotos: guardadas no IndexedDB (cabe muito mais que o localStorage) ----------
+const IMG = new Map();
+const dbp = new Promise(res => {
+  try {const r = indexedDB.open('projetor', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => res(null)} catch {res(null)}
+});
+const db = await dbp;
+if (db) await new Promise(res => {
+  const c = db.transaction('img').objectStore('img').openCursor();
+  c.onsuccess = () => {const x = c.result; if (x) {IMG.set(x.key, x.value); x.continue()} else res()};
+  c.onerror = res;
+});
+function imgPut(data, id = uid('i')) {
+  IMG.set(id, data);
+  if (db) db.transaction('img', 'readwrite').objectStore('img').put(data, id);
+  else toast('Este navegador não guarda fotos: elas somem ao fechar.');
+  return id;
+}
+const imgURL = id => (id && IMG.get(id)) || '';
 
 // ---------- configurações ----------
 const THEMES = {
+  azul: {name: 'Azul', bg: 'radial-gradient(120% 95% at 50% 0%,#2b4fb5 0%,#15307a 55%,#0b1b4a 100%)', fg: '#ffffff', a: '#b9ccff'},
+  noite: {name: 'Noite', bg: 'radial-gradient(120% 90% at 50% 0%,#1c2a4f 0%,#0d1428 60%,#070b17 100%)', fg: '#f5f7ff', a: '#9fc1ff'},
   vinho: {name: 'Vinho', bg: 'radial-gradient(120% 90% at 50% 0%,#3a1420 0%,#1c0b11 60%,#120609 100%)', fg: '#fbf6f1', a: '#f0b7c4'},
-  azul: {name: 'Azul', bg: 'radial-gradient(120% 90% at 50% 0%,#17386a 0%,#0a1a33 65%,#06101f 100%)', fg: '#f5f8ff', a: '#9fd0ff'},
+  verde: {name: 'Verde', bg: 'radial-gradient(120% 90% at 50% 0%,#14523f 0%,#0b2b22 60%,#061712 100%)', fg: '#f3fbf8', a: '#9fe3c9'},
   grafite: {name: 'Grafite', bg: 'radial-gradient(120% 90% at 50% 0%,#33363d 0%,#1a1c20 60%,#0f1013 100%)', fg: '#f4f4f5', a: '#e7c99a'},
   terra: {name: 'Terra', bg: 'radial-gradient(120% 90% at 50% 0%,#4a3222 0%,#24170f 60%,#150d08 100%)', fg: '#fbf3ea', a: '#f2c98f'},
   preto: {name: 'Preto', bg: '#000', fg: '#ffffff', a: '#ffd9a8'},
-  claro: {name: 'Claro', bg: '#fbfaf8', fg: '#16110f', a: '#8a1f36', light: true}
+  claro: {name: 'Claro', bg: '#fbfaf8', fg: '#14183a', a: '#22409a', light: true}
 };
+const FONTS = {montserrat: ['Montserrat', 'Montserrat (moderna)'], sans3: ['Source Sans 3', 'Source Sans (clássica)'], nunito: ['Nunito', 'Nunito (suave)'], lora: ['Lora', 'Lora (com serifa)'], serif4: ['Source Serif 4', 'Source Serif (tradicional)']};
+const UIFONTS = {manrope: 'Manrope', inter: 'Inter', sans3: 'Source Sans'};
+const UICOLORS = {azul: ['Azul', '#2a4cb0'], vinho: ['Vinho', '#8a2a3e'], verde: ['Verde', '#1f6f5c'], grafite: ['Grafite', '#3c414b']};
+const TEMPLE = '<path d="M4 21 58 13l2 8L6 29z"/><path d="M11 29v25h42V24"/><path d="M15 34h9v9h-9zM19.5 34v9M15 38.5h9M40 33h9v9h-9zM44.5 33v9M40 37.5h9"/><path d="M27 31h10v23H27zM32 31v23M30.5 42v2M33.5 42v2"/><path d="M14 49h10M15 49v5M23 49v5M40 49h10M41 49v5M49 49v5M3 54h58"/>';
 const SYMBOLS = {
-  cruz: '<path d="M24 5v38M13 16h22"/>',
-  biblia: '<path d="M5 12c7-2.5 13-1.5 19 3 6-4.5 12-5.5 19-3v26c-7-2.5-13-1.5-19 3-6-4.5-12-5.5-19-3z"/><path d="M24 15v26"/>',
-  pomba: '<path d="M8 27c7 1 12-3 16-10 1 6 6 10 14 9-4 5-10 8-17 7l-5 8-1-8c-3-1-5-3-7-6z"/><path d="M33 21l6-3"/>',
-  chama: '<path d="M24 5c5 8 13 12 13 23a13 13 0 0 1-26 0c0-6 4-10 6-14 1 4 3 7 6 7 0-6-2-10 1-16z"/>',
-  coroa: '<path d="M8 34 6 15l10 8 8-14 8 14 10-8-2 19z"/><path d="M8 41h32"/>',
-  igreja: '<path d="M24 4v9M20 8h8M9 23l15-10 15 10M12 21v22h24V21M21 43v-9a3 3 0 0 1 6 0v9"/>'
+  templo: ['Templo', TEMPLE, 64],
+  cruz: ['Cruz', '<path d="M24 5v38M13 16h22"/>', 48],
+  biblia: ['Bíblia', '<path d="M5 12c7-2.5 13-1.5 19 3 6-4.5 12-5.5 19-3v26c-7-2.5-13-1.5-19 3-6-4.5-12-5.5-19-3z"/><path d="M24 15v26"/>', 48],
+  pomba: ['Pomba', '<path d="M8 27c7 1 12-3 16-10 1 6 6 10 14 9-4 5-10 8-17 7l-5 8-1-8c-3-1-5-3-7-6z"/><path d="M33 21l6-3"/>', 48],
+  chama: ['Chama', '<path d="M24 5c5 8 13 12 13 23a13 13 0 0 1-26 0c0-6 4-10 6-14 1 4 3 7 6 7 0-6-2-10 1-16z"/>', 48],
+  coroa: ['Coroa', '<path d="M8 34 6 15l10 8 8-14 8 14 10-8-2 19z"/><path d="M8 41h32"/>', 48]
 };
-const DEF = {church: 'Auditório Evangélico', place: 'Manaus · AM', waitTitle: '', waitText: 'Vinde a mim, todos os que estais cansados e sobrecarregados, e eu vos aliviarei.',
-  waitRef: 'Mateus 11:28', symbol: 'cruz', logo: '', theme: 'vinho', bg: '', bgDim: 45, bgOnText: true, font: 'sans', size: 100, upper: false, showInfo: true};
+const DEF = {
+  church: 'Auditório Evangélico', place: 'Manaus · AM',
+  meetings: 'Reunião de pregação do Evangelho\nReunião de estudo da Palavra\nReunião de oração\nCeia do Senhor\nEscola bíblica\nReunião de jovens', meeting: '',
+  uiMode: 'dark', uiColor: 'azul', uiFont: 'manrope',
+  theme: 'azul', img: {}, logo: '', bgDim: 45,
+  font: 'montserrat', weight: 650, size: 100, sizeBible: 100, sizeDeck: 100, upper: false, showInfo: true,
+  waitTitle: '', waitText: 'Vinde a mim, todos os que estais cansados e sobrecarregados, e eu vos aliviarei.', waitRef: 'Mateus 11:28', symbol: 'templo', showMeeting: true
+};
 let S = {...DEF, ...store.get('settings', {})};
+// migração da versão 1.0 (fotos dentro das configurações, nomes de fonte antigos)
+if (typeof S.bg === 'string' && S.bg.startsWith('data:')) {const id = imgPut(S.bg); S.img = {wait: id, ...(S.bgOnText ? {song: id, bible: id} : {})}}
+if (typeof S.logo === 'string' && S.logo.startsWith('data:')) S.logo = imgPut(S.logo);
+delete S.bg; delete S.bgOnText;
+if (S.font === 'sans') S.font = 'sans3'; if (S.font === 'serif') S.font = 'serif4';
+if (!FONTS[S.font]) S.font = 'montserrat';
+S.img = S.img || {};
+const meetingList = () => S.meetings.split('\n').map(x => x.trim()).filter(Boolean);
 const saveS = () => store.set('settings', S);
+saveS();
 
 // ---------- dados ----------
 const ABBR = 'Gn Êx Lv Nm Dt Js Jz Rt 1Sm 2Sm 1Rs 2Rs 1Cr 2Cr Ed Ne Et Jó Sl Pv Ec Ct Is Jr Lm Ez Dn Os Jl Am Ob Jn Mq Na Hc Sf Ag Zc Ml Mt Mc Lc Jo At Rm 1Co 2Co Gl Ef Fp Cl 1Ts 2Ts 1Tm 2Tm Tt Fm Hb Tg 1Pe 2Pe 1Jo 2Jo 3Jo Jd Ap'.split(' ');
 D.biblia.forEach((b, i) => {b.ab = ABBR[i]; b.key = norm(b.n.replace(/\s+/g, ''))});
-let mine = store.get('songs', []);
+let mine = store.get('songs', []), decks = store.get('decks', []);
 const songs = {hinos: D.hinos, louvores: D.louvores, minhas: mine};
 const indexSongs = () => {for (const k in songs) for (const h of songs[k]) h.hay = norm(h.n + ' ' + h.t + ' ' + h.v.join(' '))};
 indexSongs();
 let queue = store.get('queue', []);
+let log = store.get('log', []);
 
 // ---------- estado ----------
 let tab = 'hinos', cur = null, live = null, mode = 'wait', bookSel = null, popup = null;
@@ -52,72 +95,92 @@ let tab = 'hinos', cur = null, live = null, mode = 'wait', bookSel = null, popup
 function songItem(kind, h) {
   const label = kind === 'hinos' ? 'Hino ' + h.n : kind === 'louvores' ? 'Louvor' : 'Minha música';
   return {key: kind + ':' + h.id, kind, title: h.t, label, sub: h.a, song: h,
-    slides: h.v.map((t, i) => ({text: t, info: [kind === 'hinos' ? h.n + ' · ' + h.t : h.t, (i + 1) + '/' + h.v.length], bot: ''}))};
+    slides: h.v.map((t, i) => ({k: 'song', text: t, info: [kind === 'hinos' ? h.n + ' · ' + h.t : h.t, (i + 1) + '/' + h.v.length], bot: ''}))};
+}
+function deckItem(d) {
+  return {key: 'conteudos:' + d.id, kind: 'conteudos', title: d.t, label: 'Slides próprios', sub: d.slides.length + ' slide' + (d.slides.length > 1 ? 's' : ''), deck: d,
+    slides: d.slides.map((s, i) => ({k: 'deck', ...s, text: s.text || '', info: [d.t, (i + 1) + '/' + d.slides.length], bot: ''}))};
 }
 function chapterItem(bi, ci, vi = 0) {
   const b = D.biblia[bi], ref = b.n + ' ' + (ci + 1);
   return {key: `b:${bi}:${ci}`, kind: 'biblia', title: ref, label: 'Bíblia', sub: b.c[ci].length + ' versículos', bi, ci, start: vi,
-    slides: b.c[ci].map((t, i) => ({text: t, num: i + 1, info: ['', ''], bot: ref + ':' + (i + 1), bible: true}))};
+    slides: b.c[ci].map((t, i) => ({k: 'bible', text: t, num: i + 1, info: ['', ''], bot: ref + ':' + (i + 1)}))};
 }
 function itemFromKey(key) {
   const [k, a, c, v] = key.split(':');
   if (k === 'b') return D.biblia[+a]?.c[+c] ? chapterItem(+a, +c, +v || 0) : null;
+  if (k === 'conteudos') {const d = decks.find(x => x.id === a); return d && d.slides.length ? deckItem(d) : null}
   const h = songs[k]?.find(x => x.id === a);
   return h ? songItem(k, h) : null;
 }
 const baseKey = k => k.split(':').slice(0, 3).join(':');
 function keyName(key) {
   const [k, a, c, v] = key.split(':');
-  if (k === 'b') {const b = D.biblia[+a]; return b ? `${b.n} ${+c + 1}${v ? ':' + (+v + 1) : ''}` : '?'}
+  if (k === 'b') {const b = D.biblia[+a]; return b ? `${b.n} ${+c + 1}${v != null && v !== '' ? ':' + (+v + 1) : ''}` : '?'}
+  if (k === 'conteudos') return decks.find(x => x.id === a)?.t || '(slides excluídos)';
   const h = songs[k]?.find(x => x.id === a);
   return h ? (k === 'hinos' ? h.n + ' · ' : '') + h.t : '(removida)';
 }
 
 // ---------- telão ----------
-function stageVars(st, forceText) {
-  const t = THEMES[S.theme] || THEMES.vinho, useImg = S.bg && (forceText ? S.bgOnText : true);
-  st.style.setProperty('--bg', useImg ? `url("${S.bg}")` : t.bg);
-  st.style.setProperty('--dim', useImg ? S.bgDim / 100 : 0);
-  st.style.setProperty('--fg', t.fg); st.style.setProperty('--a', t.a);
-  st.style.setProperty('--sh', t.light && !useImg ? 0 : .4);
-  st.classList.toggle('up', !!S.upper); st.classList.toggle('serif', S.font === 'serif');
+function stageVars(st, ctx, slideImg) {
+  const t = THEMES[S.theme] || THEMES.azul, img = slideImg || imgURL(S.img[ctx]);
+  st.style.setProperty('--bg', img ? `url("${img}")` : t.bg);
+  st.style.setProperty('--dim', img ? S.bgDim / 100 : 0);
+  st.style.setProperty('--fg', img && t.light ? '#fff' : t.fg); st.style.setProperty('--a', img && t.light ? '#cfe0ff' : t.a);
+  st.style.setProperty('--sh', t.light && !img ? 0 : .4);
+  st.style.setProperty('--font', `"${FONTS[S.font][0]}"`); st.style.setProperty('--w', S.font === 'serif4' ? 600 : S.weight);
+  st.classList.toggle('up', !!S.upper);
+}
+function symbolHTML() {
+  if (S.symbol === 'logo' && imgURL(S.logo)) return `<img class="logo" src="${imgURL(S.logo)}" alt="">`;
+  const s = SYMBOLS[S.symbol]; return s ? `<div class="sym"><svg viewBox="0 0 ${s[2]} ${s[2]}">${s[1]}</svg></div>` : '';
 }
 function waitHTML() {
-  const sym = S.symbol === 'logo' && S.logo ? `<img class="logo" src="${esc(S.logo)}" alt="">`
-    : SYMBOLS[S.symbol] ? `<div class="sym"><svg viewBox="0 0 48 48">${SYMBOLS[S.symbol]}</svg></div>` : '';
-  return `<div class="s-wait">${sym}<h1>${esc(S.waitTitle || S.church)}</h1>${S.place ? `<div class="loc">${esc(S.place)}</div>` : ''}
+  return `<div class="s-wait">${symbolHTML()}<h1>${esc(S.waitTitle || S.church)}</h1>${S.place ? `<div class="loc">${esc(S.place)}</div>` : ''}
+    ${S.showMeeting && S.meeting ? `<div class="mt">${esc(S.meeting)}</div>` : ''}
     ${S.waitText ? `<hr><p>${esc(S.waitText)}</p>` : ''}${S.waitRef ? `<small>${esc(S.waitRef)}</small>` : ''}</div>`;
 }
 function slideHTML(s) {
-  return `<div class="lay"><div class="s-top">${S.showInfo ? `<span>${esc(s.info[0])}</span><span>${esc(s.info[1])}</span>` : ''}</div>
-    <div class="s-main"><div class="s-text${s.bible ? ' b' : ''}">${esc(s.text)}</div></div><div class="s-bot">${esc(s.bot)}</div></div>`;
+  if (s.k === 'deck') {
+    const im = imgURL(s.img), lay = s.layout || 'texto';
+    if (lay === 'imagem' && im) return `<div class="s-full${s.fit === 'cover' ? ' cover' : ''}"><img src="${im}" alt=""><div class="cap">${esc(s.title)}</div></div>`;
+    if (lay === 'lado' && im) return `<div class="s-deck lado"><img class="pic" src="${im}" alt=""><h2>${esc(s.title)}</h2><div class="s-main"><div class="s-text d">${esc(s.text)}</div></div></div>`;
+    if (!s.text) return `<div class="lay"><div></div><div class="s-main"><div class="s-text">${esc(s.title)}</div></div><div></div></div>`;
+    return `<div class="s-deck"><h2>${esc(s.title)}</h2><div class="s-main"><div class="s-text d">${esc(s.text)}</div></div></div>`;
+  }
+  return `<div class="lay"><div class="s-top">${S.showInfo && s.k === 'song' ? `<span>${esc(s.info[0])}</span><span>${esc(s.info[1])}</span>` : ''}</div>
+    <div class="s-main"><div class="s-text${s.k === 'bible' ? ' b' : ''}">${esc(s.text)}</div></div><div class="s-bot">${esc(s.bot)}</div></div>`;
 }
-// desenha um estado no host: {mode, slide}
+// desenha um estado no host: m = 'slide' | 'wait' | 'clear' | 'black'
 function paint(host, m, slide) {
   if (!host) return;
   let st = host.querySelector('.stage');
-  if (!st) {st = host.ownerDocument.createElement('div'); st.className = 'stage'; host.replaceChildren(st)}
-  const isText = m === 'slide' || m === 'clear';
+  if (!st) {st = host.ownerDocument.createElement('div'); host.replaceChildren(st)}
+  const ctx = m === 'wait' ? 'wait' : slide ? slide.k : live?.item.slides[live.idx]?.k || 'song';
   st.className = 'stage' + (m === 'black' ? ' black' : '');
-  stageVars(st, isText);
+  st.dataset.k = ctx;
+  const deckBg = slide?.k === 'deck' && (slide.layout || 'texto') === 'texto' ? imgURL(slide.img) : '';
+  stageVars(st, ctx, deckBg);
   st.innerHTML = '<div class="bg"></div>' + (m === 'wait' ? waitHTML() : m === 'slide' && slide ? slideHTML(slide) : '');
   fit(st);
 }
 function fit(st) {  // maior fonte em que o texto cabe inteiro
   const t = st && st.querySelector('.s-text'); if (!t) return;
-  const box = t.parentElement, cs = getComputedStyle(box), H = st.clientHeight;
+  const box = t.parentElement, cs = getComputedStyle(box), H = st.clientHeight, k = st.dataset.k;
   const W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const Hb = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  let lo = H * .03, hi = H * .16 * S.size / 100;
+  const f = k === 'bible' ? S.sizeBible : k === 'deck' ? S.sizeDeck : S.size;
+  let lo = H * .025, hi = H * (k === 'deck' && t.classList.contains('d') ? .11 : .16) * f / 100;
   for (let i = 0; i < 14; i++) {
     const m = (lo + hi) / 2; t.style.fontSize = m + 'px';
-    (t.scrollHeight <= Hb && t.scrollWidth <= W) ? lo = m : hi = m;
+    (t.scrollHeight <= Hb + 1 && t.scrollWidth <= W + 1) ? lo = m : hi = m;
   }
   t.style.fontSize = lo + 'px';
 }
 const liveSlide = () => live ? live.item.slides[live.idx] : null;
 function nextTarget() {
-  if (!live) return cur ? {item: cur, idx: 0} : null;
+  if (!live) return cur ? {item: cur, idx: cur.start || 0} : null;
   if (live.idx + 1 < live.item.slides.length) return {item: live.item, idx: live.idx + 1};
   const qi = queue.findIndex(k => baseKey(k) === live.item.key), nk = qi > -1 && queue[qi + 1];
   const it = nk && itemFromKey(nk);
@@ -133,21 +196,33 @@ function show() {
   $$('#work [data-i]').forEach(el => el.classList.toggle('live', mode === 'slide' && live?.item.key === cur?.key && +el.dataset.i === live.idx));
   const off = mode === 'slide' && live && live.item.key !== cur?.key;
   $('#airbar').classList.toggle('show', !!off);
-  if (off) $('#airtxt').textContent = `No ar: ${live.item.label === 'Bíblia' ? live.item.slides[live.idx].bot : live.item.title} · tela ${live.idx + 1} de ${live.item.slides.length}. As setas continuam controlando o telão.`;
+  if (off) $('#airtxt').textContent = `No ar: ${live.item.kind === 'biblia' ? live.item.slides[live.idx].bot : live.item.title} · tela ${live.idx + 1} de ${live.item.slides.length}. As setas continuam controlando o telão.`;
   $('#bBlack').classList.toggle('on', mode === 'black'); $('#bWait').classList.toggle('on', mode === 'wait'); $('#bClear').classList.toggle('on', mode === 'clear');
   $('#monLive').classList.toggle('air', mode !== 'black');
   const on = popup && !popup.closed;
   $('#pill').classList.toggle('on', !!on); $('#pill span').textContent = on ? 'Telão conectado' : 'Telão desconectado';
   renderOrder();
 }
-new ResizeObserver(() => {fit($('#live .stage')); fit($('#nextScr .stage'))}).observe($('#live'));
+const liveRO = new ResizeObserver(() => {fit($('#live .stage')); fit($('#nextScr .stage'))});
+liveRO.observe($('#live'));
 
+// ---------- relatórios: registra o que vai ao telão ----------
+function logUse(item, idx) {
+  const k = item.kind === 'biblia' ? `${item.key}:${idx}` : item.key;
+  const last = log[log.length - 1];
+  if (item.kind !== 'biblia' && live?.item.key === item.key && mode === 'slide') return;  // mesma música: conta uma vez
+  if (last && last.k === k && Date.now() - last.t < 6e5) return;
+  log.push({k, t: Date.now(), m: S.meeting || ''});
+  if (log.length > 30000) log = log.slice(-30000);
+  store.set('log', log);
+}
 function project(item, idx) {
-  live = {item, idx: Math.max(0, Math.min(idx, item.slides.length - 1))}; mode = 'slide'; show();
+  idx = Math.max(0, Math.min(idx, item.slides.length - 1));
+  logUse(item, idx);
+  live = {item, idx}; mode = 'slide'; show();
   if (cur?.key === item.key) document.querySelector(`#work [data-i="${live.idx}"]`)?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
 }
 function step(d) {
-  if (mode !== 'slide' && live && d > 0) {mode = 'slide'; return show()}
   if (!live) {if (cur) project(cur, cur.start || 0); return}
   if (mode !== 'slide') {mode = 'slide'; return show()}
   const n = live.idx + d;
@@ -162,37 +237,43 @@ function openItem(key, keepScroll) {
   cur = it; if (it.kind === 'biblia') bookSel = it.bi;
   renderWork(); renderList();
   const sc = $('#work .slides');
-  if (sc && !keepScroll) {  // corrige: abre sempre no topo (antes ficava rolado para baixo e parecia vazio)
+  if (sc && !keepScroll) {  // sempre abre no topo (antes ficava rolado para baixo e parecia vazio)
     sc.scrollTop = 0;
     const tgt = live?.item.key === it.key ? live.idx : it.start;
     if (tgt) sc.querySelector(`[data-i="${tgt}"]`)?.scrollIntoView({block: 'center'});
   }
   return it;
 }
+function cardHTML(s, i) {
+  const im = s.k === 'deck' ? imgURL(s.img) : '';
+  const txt = s.k === 'deck' ? [s.title, s.text].filter(Boolean).join('\n\n') : s.text;
+  return `<div class="card${im ? ' img' : ''}" data-i="${i}"${im ? ` style="background-image:url('${im}')"` : ''}><span class="no">${i + 1}</span><span class="tag">NO AR</span><span>${esc(txt.length > 220 ? txt.slice(0, 220) + '…' : txt)}</span></div>`;
+}
 function renderWork() {
   const w = $('#work');
   if (!cur) {
-    w.innerHTML = `<div class="welcome"><span class="brand"><span class="mark" style="width:56px;height:56px;border-radius:16px;margin:auto">${ic('cross')}</span></span>
-      <h2>Tudo pronto para o culto</h2><p>Escolha um hino ou uma passagem na coluna da esquerda.</p>
+    w.innerHTML = `<div class="welcome"><span class="mark"><svg class="temple" viewBox="0 0 64 64">${TEMPLE}</svg></span>
+      <h2>Tudo pronto para a reunião</h2><p>Escolha um hino, uma passagem ou um slide na coluna da esquerda.</p>
       <div class="steps">
        <div><b>1</b><p>Ligue o projetor como segunda tela e clique em <b>Abrir telão</b>.<br><small>${IS_APP ? 'O telão abre sozinho em tela cheia no projetor.' : 'Arraste a janela até o projetor e dê dois cliques nela.'}</small></p></div>
-       <div><b>2</b><p>Monte a <b>ordem do culto</b> com o <b>+</b> ao lado de cada hino.</p></div>
-       <div><b>3</b><p>Clique numa estrofe para mandar ao telão e avance com <kbd>→</kbd> ou com o passador.</p></div>
+       <div><b>2</b><p>Monte a <b>ordem da reunião</b> com o <b>+</b> ao lado de cada item.</p></div>
+       <div><b>3</b><p>Clique numa tela para mandar ao telão e avance com <kbd>→</kbd> ou com o passador.</p></div>
       </div></div>`;
     return show();
   }
   const bib = cur.kind === 'biblia', inQ = queue.some(k => baseKey(k) === cur.key);
   const acts = [
-    `<button id="aQ" class="${inQ ? 'on' : ''}">${ic(inQ ? 'check' : 'plus')}${inQ ? 'Na ordem do culto' : 'Ordem do culto'}</button>`,
+    `<button id="aQ" class="${inQ ? 'on' : ''}">${ic(inQ ? 'check' : 'plus')}${inQ ? 'Na ordem da reunião' : 'Ordem da reunião'}</button>`,
     bib ? `<button id="aPc" class="icon" title="Capítulo anterior">${ic('left')}</button><button id="aNc" class="icon" title="Próximo capítulo">${ic('right')}</button>` : '',
-    !bib && cur.kind !== 'minhas' ? `<button id="aDup" title="Cria uma cópia em Minhas músicas para editar">${ic('copy')}Copiar e editar</button>` : '',
+    cur.kind === 'hinos' || cur.kind === 'louvores' ? `<button id="aDup" title="Cria uma cópia em Minhas músicas para editar">${ic('copy')}Copiar e editar</button>` : '',
     cur.kind === 'minhas' ? `<button id="aEd">${ic('edit')}Editar</button>` : '',
+    cur.kind === 'conteudos' ? `<button id="aDk">${ic('edit')}Editar slides</button>` : '',
     `<button id="aGo" class="pri">${ic('play')}Projetar do início</button>`
   ].join('');
   w.innerHTML = `<div class="whead"><div class="ttl"><div class="k">${esc(cur.label)}</div><h1>${esc(cur.title)}</h1>${cur.sub ? `<div class="a">${esc(cur.sub)}</div>` : ''}</div><div class="wact">${acts}</div></div>
     <div class="slides${bib ? ' verses' : ''}">${cur.slides.map((s, i) => bib
       ? `<div class="verse" data-i="${i}"><b>${s.num}</b><span>${esc(s.text)}</span><span class="tag">NO AR</span></div>`
-      : `<div class="card" data-i="${i}"><span class="no">${i + 1}</span><span class="tag">NO AR</span>${esc(s.text)}</div>`).join('')}</div>`;
+      : cardHTML(s, i)).join('')}</div>`;
   show();
 }
 $('#work').addEventListener('click', e => {
@@ -203,6 +284,7 @@ $('#work').addEventListener('click', e => {
   if (b.id === 'aGo') project(cur, 0);
   if (b.id === 'aDup') editSong({t: cur.title, a: cur.sub || '', v: cur.song.v}, true);
   if (b.id === 'aEd') editSong(cur.song);
+  if (b.id === 'aDk') editDeck(cur.deck);
 });
 $('#bGoLive').onclick = () => live && openItem(live.item.key);
 function moveChapter(d) {
@@ -212,20 +294,20 @@ function moveChapter(d) {
   openItem(`b:${bi}:${ci}`);
 }
 
-// ---------- ordem do culto ----------
+// ---------- ordem da reunião ----------
 function toggleQ(key) {
   const i = queue.findIndex(k => baseKey(k) === baseKey(key));
   queue = i > -1 ? queue.filter((_, j) => j !== i) : [...queue, key];
   store.set('queue', queue); renderList(); show();
-  toast(i > -1 ? 'Removido da ordem do culto' : 'Adicionado à ordem do culto');
+  toast(i > -1 ? 'Removido da ordem da reunião' : 'Adicionado à ordem da reunião');
 }
 function renderOrder() {
   const el = $('#order');
   el.innerHTML = queue.length ? queue.map((k, i) => {
-    const bk = baseKey(k);
-    return `<div class="ord${cur?.key === bk ? ' cur' : ''}${mode === 'slide' && live?.item.key === bk ? ' live' : ''}" data-o="${i}"><span class="i0">${mode === 'slide' && live?.item.key === bk ? '●' : i + 1}</span><span class="t">${esc(keyName(k))}</span>
+    const bk = baseKey(k), isLive = mode === 'slide' && live?.item.key === bk;
+    return `<div class="ord${cur?.key === bk ? ' cur' : ''}${isLive ? ' live' : ''}" data-o="${i}"><span class="i0">${isLive ? '●' : i + 1}</span><span class="t">${esc(keyName(k))}</span>
       <span class="b"><button data-mv="-1" title="Subir">${ic('up')}</button><button data-mv="1" title="Descer">${ic('down')}</button><button data-rm title="Tirar">${ic('x')}</button></span></div>`;
-  }).join('') : `<p class="hint" style="margin:4px 2px">Use o <b>+</b> ao lado dos hinos para montar a sequência. No fim de cada hino, <kbd>→</kbd> segue para o próximo.</p>`;
+  }).join('') : `<p class="hint" style="margin:4px 2px">Use o <b>+</b> ao lado dos itens para montar a sequência. No fim de cada um, <kbd>→</kbd> segue para o próximo.</p>`;
   $('#bClearQ').hidden = !queue.length;
 }
 $('#order').addEventListener('click', e => {
@@ -237,6 +319,12 @@ $('#order').addEventListener('click', e => {
 });
 $('#order').addEventListener('dblclick', e => {const r = e.target.closest('[data-o]'); if (r && !e.target.closest('button')) {const it = openItem(queue[+r.dataset.o]); it && project(it, it.start || 0)}});
 $('#bClearQ').onclick = () => {queue = []; store.set('queue', queue); renderList(); show()};
+function renderMeetings() {
+  const L = meetingList();
+  if (S.meeting && !L.includes(S.meeting)) L.unshift(S.meeting);
+  $('#meeting').innerHTML = `<option value="">Tipo de reunião…</option>` + L.map(m => `<option${m === S.meeting ? ' selected' : ''}>${esc(m)}</option>`).join('');
+}
+$('#meeting').onchange = e => {S.meeting = e.target.value; saveS(); show()};
 
 // ---------- biblioteca ----------
 function parseRef(q) {  // "jo 3 16", "1 co 13:4", "salmos 23"
@@ -248,23 +336,35 @@ function parseRef(q) {  // "jo 3 16", "1 co 13:4", "salmos 23"
   if (bi < 0) bi = D.biblia.findIndex(b => b.key.startsWith(k));
   return bi < 0 ? null : {bi, c: m[2] ? +m[2] : null, v: m[3] ? +m[3] : null};
 }
-const PH = {hinos: 'Número, título ou trecho do hino', louvores: 'Título ou trecho do louvor', minhas: 'Buscar nas suas músicas', biblia: 'Ex.: Jo 3 16 · Sl 23 · 1 Co 13:4'};
+const PH = {hinos: 'Número, título ou trecho do hino', louvores: 'Título ou trecho do louvor', minhas: 'Buscar nas suas músicas', conteudos: 'Buscar nos seus slides', biblia: 'Ex.: João 3 16 · Sl 23 · 1 Co 13:4'};
 function renderList() {
   const q = $('#q').value.trim(), L = $('#list');
-  $('#libbar').innerHTML = tab === 'minhas' ? `<button class="pri" id="lNew">${ic('plus')}Nova música</button>` : '';
+  $('#libbar').innerHTML = tab === 'minhas' ? `<button class="pri" id="lNew">${ic('plus')}Nova música</button>`
+    : tab === 'conteudos' ? `<button class="pri" id="lDeck">${ic('plus')}Novos slides</button>` : '';
   if (tab === 'biblia') {
     const r = q ? parseRef(q) : null, bi = q ? r?.bi : bookSel;
     $('#count').textContent = '';
     if (bi == null) {
-      L.innerHTML = (q ? `<div class="empty">Livro não encontrado. Tente “Jo 3 16” ou “Salmos 23”.</div>` : '') +
-        ['Antigo Testamento', 'Novo Testamento'].map((t, s) => `<div class="sec">${t}</div><div class="grid">${D.biblia.slice(s ? 39 : 0, s ? 66 : 39).map((b, j) =>
-          `<button data-book="${j + (s ? 39 : 0)}" title="${esc(b.n)}">${esc(b.ab)}</button>`).join('')}</div>`).join('');
+      L.innerHTML = (q ? `<div class="empty">Livro não encontrado. Tente “João 3 16” ou “Salmos 23”.</div>` : '') +
+        ['Antigo Testamento', 'Novo Testamento'].map((t, s) => `<div class="sec">${t}</div><div class="books">${D.biblia.slice(s ? 39 : 0, s ? 66 : 39).map((b, j) =>
+          `<button data-book="${j + (s ? 39 : 0)}" title="${esc(b.n)} (${esc(b.ab)})">${esc(b.n)}<b>${esc(b.ab)}</b></button>`).join('')}</div>`).join('');
     } else {
       const b = D.biblia[bi];
-      L.innerHTML = `<div class="sec" style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink)"><button class="ghost icon" data-back title="Voltar aos livros">${ic('left')}</button>${esc(b.n)}</div>
-        <div class="grid">${b.c.map((_, i) => `<button data-ch="${bi}:${i}" class="${cur?.key === `b:${bi}:${i}` ? 'on' : ''}">${i + 1}</button>`).join('')}</div>` +
-        (q && r ? `<p class="hint" style="padding:12px 8px">Tecle <kbd>Enter</kbd> para abrir ${esc(b.n)} ${r.c || 1}${r.v ? ':' + r.v : ''}${r.v ? ' e projetar' : ''}.</p>` : '');
+      L.innerHTML = `<div class="bookhead"><button class="ghost icon" data-back title="Voltar aos livros">${ic('left')}</button>${esc(b.n)} <span class="count" style="padding:0">${b.c.length} capítulos</span></div>
+        <div class="grid">${b.c.map((_, i) => `<button data-ch="${bi}:${i}" class="${cur?.key === `b:${bi}:${i}` ? 'on' : ''}" title="${esc(b.n)} ${i + 1}">${i + 1}</button>`).join('')}</div>` +
+        (q && r ? `<p class="hint" style="padding:12px 8px">Tecle <kbd>Enter</kbd> para abrir ${esc(b.n)} ${r.c || 1}${r.v ? ':' + r.v + ' e projetar' : ''}.</p>` : '');
     }
+    return;
+  }
+  if (tab === 'conteudos') {
+    const n = norm(q), res = decks.filter(d => !q || norm(d.t + ' ' + d.slides.map(s => (s.title || '') + ' ' + (s.text || '')).join(' ')).includes(n));
+    $('#count').textContent = `${res.length} apresentaç${res.length === 1 ? 'ão' : 'ões'}`;
+    L.innerHTML = res.map(d => {
+      const key = 'conteudos:' + d.id, inQ = queue.some(k => baseKey(k) === key);
+      return `<div class="row${cur?.key === key ? ' cur' : ''}" data-key="${esc(key)}" tabindex="0"><span class="n">${ic('image')}</span>
+        <span><span class="t">${esc(d.t)}</span><span class="s">${d.slides.length} slide${d.slides.length > 1 ? 's' : ''}</span></span>
+        <button class="add${inQ ? ' in' : ''}" data-q="${esc(key)}" title="Ordem da reunião">${ic(inQ ? 'check' : 'plus')}</button></div>`;
+    }).join('') || `<div class="empty">${q ? 'Nada encontrado.' : 'Crie avisos, estudos, esboços e fotos para projetar.<br>Clique em <b>Novos slides</b>.'}</div>`;
     return;
   }
   const n = norm(q), all = songs[tab];
@@ -275,8 +375,8 @@ function renderList() {
   L.innerHTML = res.map(h => {
     const key = tab + ':' + h.id, inQ = queue.some(k => baseKey(k) === key);
     return `<div class="row${cur?.key === key ? ' cur' : ''}" data-key="${esc(key)}" tabindex="0"><span class="n">${tab === 'hinos' ? h.n : '♪'}</span>
-      <span><span class="t" style="display:block">${esc(h.t)}</span><span class="s" style="display:block">${esc(h.v[0].split('\n')[0])}</span></span>
-      <button class="add${inQ ? ' in' : ''}" data-q="${esc(key)}" title="${inQ ? 'Tirar da' : 'Pôr na'} ordem do culto">${ic(inQ ? 'check' : 'plus')}</button></div>`;
+      <span><span class="t">${esc(h.t)}</span><span class="s">${esc(h.v[0].split('\n')[0])}</span></span>
+      <button class="add${inQ ? ' in' : ''}" data-q="${esc(key)}" title="${inQ ? 'Tirar da' : 'Pôr na'} ordem da reunião">${ic(inQ ? 'check' : 'plus')}</button></div>`;
   }).join('') + (total > 300 ? `<p class="hint" style="padding:8px">Mostrando 300. Refine a busca.</p>` : '')
     + (!total ? `<div class="empty">${tab === 'minhas' && !q ? 'Você ainda não adicionou músicas.<br>Clique em <b>Nova música</b> para criar a primeira.' : 'Nada encontrado.'}</div>` : '');
 }
@@ -288,7 +388,7 @@ $('#list').addEventListener('click', e => {
   if ('back' in t.dataset) {bookSel = null; $('#q').value = ''; return renderList()}
   if (t.dataset.ch) {$('#q').value = ''; openItem('b:' + t.dataset.ch)}
 });
-$('#libbar').addEventListener('click', e => {if (e.target.closest('#lNew')) editSong(null)});
+$('#libbar').addEventListener('click', e => {if (e.target.closest('#lNew')) editSong(null); if (e.target.closest('#lDeck')) editDeck(null)});
 $('#list').addEventListener('dblclick', e => {const r = e.target.closest('[data-key]'); if (r && !e.target.closest('button') && openItem(r.dataset.key)) project(cur, 0)});
 $('#list').addEventListener('keydown', e => {const r = e.target.closest('[data-key]'); if (r && e.key === 'Enter') openItem(r.dataset.key)});
 $('#q').addEventListener('input', renderList);
@@ -311,6 +411,35 @@ function setTab(t) {
 }
 $('#tabs').addEventListener('click', e => {const b = e.target.closest('[data-tab]'); if (b) {setTab(b.dataset.tab); $('#q').focus()}});
 
+// ---------- janelas ----------
+function openM(id) {$('#' + id).classList.add('show')}
+function closeM(id) {$('#' + id).classList.remove('show')}
+$$('.modal').forEach(m => m.addEventListener('click', e => {if (e.target === m || e.target.closest('[data-close]')) m.classList.remove('show')}));
+function openLink(url) {if (IS_APP) window.desktop.openExternal(url); else window.open(url, '_blank', 'noopener')}
+const waLink = text => `https://wa.me/${C.suggest.whatsapp}?text=${encodeURIComponent(text)}`;
+const mailLink = (subj, text) => `mailto:${C.suggest.email}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(text)}`;
+function pickFile(accept) {
+  return new Promise(res => {const f = $('#file'); f.accept = accept; f.value = ''; f.onchange = () => res(f.files[0] || null); f.click()});
+}
+async function pickImage(max = 1920, png = false) {  // reduz a foto para caber bem no telão e na memória
+  const file = await pickFile('image/*'); if (!file) return null;
+  return new Promise(res => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      res(png ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', .86));
+    };
+    img.onerror = () => {toast('Não consegui abrir essa imagem.'); res(null)};
+    img.src = url;
+  });
+}
+function gcImages() {  // apaga do banco as fotos que não são mais usadas
+  const used = new Set([...Object.values(S.img), S.logo, ...decks.flatMap(d => d.slides.map(s => s.img))].filter(Boolean));
+  for (const id of [...IMG.keys()]) if (!used.has(id)) {IMG.delete(id); if (db) db.transaction('img', 'readwrite').objectStore('img').delete(id)}
+}
+
 // ---------- minhas músicas ----------
 let editing = null;
 const splitV = txt => txt.replace(/\r/g, '').split(/\n\s*\n/).map(s => s.split('\n').map(l => l.trim()).join('\n').trim()).filter(Boolean);
@@ -318,18 +447,19 @@ function editSong(h, copy) {
   editing = copy || !h ? null : h;
   $('#edTitle').textContent = editing ? 'Editar música' : copy ? 'Copiar para Minhas músicas' : 'Nova música';
   $('#edT').value = h?.t || ''; $('#edA').value = h?.a || ''; $('#edV').value = h ? h.v.join('\n\n') : '';
-  $('#edDel').hidden = !editing; edPreview(); openM('mEd'); setTimeout(() => $('#edT').focus(), 50);
+  $('#edDel').hidden = !editing; $('#edSend').hidden = !(C.suggest.whatsapp || C.suggest.email);
+  openM('mEd'); edPreview(); setTimeout(() => $('#edT').focus(), 50);
 }
 function edPreview() {
   const v = splitV($('#edV').value);
   $('#edCount').textContent = v.length ? `· ${v.length} tela${v.length > 1 ? 's' : ''}` : '';
-  paint($('#pvEd'), v.length ? 'slide' : 'wait', v.length && {text: v[0], info: [$('#edT').value, '1/' + v.length], bot: ''});
+  paint($('#pvEd'), v.length ? 'slide' : 'wait', v.length && {k: 'song', text: v[0], info: [$('#edT').value, '1/' + v.length], bot: ''});
 }
 $('#edV').addEventListener('input', edPreview); $('#edT').addEventListener('input', edPreview);
 function saveSong() {
   const t = $('#edT').value.trim(), v = splitV($('#edV').value);
   if (!t || !v.length) {toast('Preencha o título e a letra.'); return null}
-  const h = editing || {id: 'm' + Date.now().toString(36), n: 0};
+  const h = editing || {id: uid('m'), n: 0};
   Object.assign(h, {t, a: $('#edA').value.trim(), v});
   if (!editing) mine.push(h);
   mine.sort((a, b) => a.t.localeCompare(b.t, 'pt'));
@@ -347,93 +477,186 @@ $('#edDel').onclick = () => {
   closeM('mEd'); renderWork(); renderList(); toast('Música excluída');
 };
 
-// ---------- sugestão para o Auditório ----------
+// ---------- slides próprios ----------
+const LAYOUTS = {texto: 'Texto', imagem: 'Imagem inteira', lado: 'Imagem e texto'};
+let dk = null, dkSel = 0, dkOrig = null;
+function editDeck(d) {
+  dkOrig = d; dk = d ? JSON.parse(JSON.stringify(d)) : {id: uid('d'), t: '', slides: [{layout: 'texto', title: '', text: '', img: ''}]};
+  dkSel = 0; $('#dkT').value = dk.t; $('#dkDel').hidden = !d; openM('mDeck'); dkRender(); setTimeout(() => $('#dkT').focus(), 50);
+}
+function dkRender() {
+  const s = dk.slides[dkSel];
+  $('#dkThumbs').innerHTML = dk.slides.map((x, i) => cardHTML({k: 'deck', ...x}, i).replace('class="card', `class="card${i === dkSel ? ' sel' : ''}`)).join('');
+  $('#dkLay').innerHTML = Object.entries(LAYOUTS).map(([k, n]) => `<button data-lay="${k}" class="${s.layout === k ? 'on' : ''}">${n}</button>`).join('');
+  $('#dkST').value = s.title || ''; $('#dkTx').value = s.text || '';
+  $('#dkTh').style.backgroundImage = imgURL(s.img) ? `url("${imgURL(s.img)}")` : '';
+  $('#dkRm').disabled = dk.slides.length < 2;
+  dkPreview();
+}
+function dkPreview() {const s = dk.slides[dkSel]; paint($('#pvDeck'), 'slide', {k: 'deck', ...s, info: [dk.t, ''], bot: ''})}
+function dkField() {
+  const s = dk.slides[dkSel]; s.title = $('#dkST').value; s.text = $('#dkTx').value;
+  const th = $$('#dkThumbs .card')[dkSel]; if (th) th.querySelector('span:last-child').textContent = [s.title, s.text].filter(Boolean).join('\n\n');
+  dkPreview();
+}
+$('#dkST').addEventListener('input', dkField); $('#dkTx').addEventListener('input', dkField);
+$('#dkThumbs').addEventListener('click', e => {const c = e.target.closest('[data-i]'); if (c) {dkSel = +c.dataset.i; dkRender()}});
+$('#dkLay').addEventListener('click', e => {const b = e.target.closest('[data-lay]'); if (b) {dk.slides[dkSel].layout = b.dataset.lay; dkRender()}});
+$('#dkAdd').onclick = () => {dk.slides.splice(dkSel + 1, 0, {layout: 'texto', title: '', text: '', img: ''}); dkSel++; dkRender(); $('#dkST').focus()};
+$('#dkDup').onclick = () => {dk.slides.splice(dkSel + 1, 0, {...dk.slides[dkSel]}); dkSel++; dkRender()};
+$('#dkRm').onclick = () => {if (dk.slides.length < 2) return; dk.slides.splice(dkSel, 1); dkSel = Math.max(0, dkSel - 1); dkRender()};
+$('#dkUp').onclick = () => {if (dkSel < 1) return; [dk.slides[dkSel - 1], dk.slides[dkSel]] = [dk.slides[dkSel], dk.slides[dkSel - 1]]; dkSel--; dkRender()};
+$('#dkDown').onclick = () => {if (dkSel >= dk.slides.length - 1) return; [dk.slides[dkSel + 1], dk.slides[dkSel]] = [dk.slides[dkSel], dk.slides[dkSel + 1]]; dkSel++; dkRender()};
+$('#dkImg').onclick = async () => {
+  const data = await pickImage(1920); if (!data) return;
+  const s = dk.slides[dkSel]; s.img = imgPut(data);
+  if (s.layout === 'texto' && !s.title && !s.text) s.layout = 'imagem';
+  dkRender();
+};
+$('#dkImgDel').onclick = () => {dk.slides[dkSel].img = ''; dkRender()};
+$('#dkSave').onclick = () => {
+  dk.t = $('#dkT').value.trim() || 'Slides sem nome';
+  dk.slides = dk.slides.filter(s => s.title || s.text || s.img);
+  if (!dk.slides.length) return toast('Escreva um texto ou escolha uma imagem em pelo menos um slide.');
+  if (dkOrig) Object.assign(dkOrig, dk); else decks.push(dk);
+  decks.sort((a, b) => a.t.localeCompare(b.t, 'pt'));
+  store.set('decks', decks); gcImages(); closeM('mDeck');
+  setTab('conteudos'); openItem('conteudos:' + dk.id); toast('Slides salvos');
+};
+$('#dkDel').onclick = () => {
+  if (!dkOrig || !window.confirm(`Excluir a apresentação “${dkOrig.t}”?`)) return;
+  decks.splice(decks.indexOf(dkOrig), 1); store.set('decks', decks);
+  queue = queue.filter(k => baseKey(k) !== 'conteudos:' + dkOrig.id); store.set('queue', queue);
+  if (cur?.key === 'conteudos:' + dkOrig.id) cur = null;
+  gcImages(); closeM('mDeck'); renderWork(); renderList(); toast('Apresentação excluída');
+};
+
+// ---------- sugestões e pedidos ----------
 let sugg = null;
 function suggest(h) {
   sugg = h; $('#sdSong').value = h.t; $('#sdChurch').value = S.church === DEF.church ? '' : S.church; $('#sdPlace').value = S.place === DEF.place ? '' : S.place; $('#sdWho').value = '';
-  $('#sdWa').hidden = !C.suggest?.whatsapp; $('#sdMail').hidden = !C.suggest?.email; openM('mSend');
+  $('#sdWa').hidden = !C.suggest.whatsapp; $('#sdMail').hidden = !C.suggest.email; openM('mSend');
 }
-function suggText() {
-  return `Sugestão de música para o Projetor do Culto\n\nTítulo: ${sugg.t}${sugg.a ? '\nAutor: ' + sugg.a : ''}\nIgreja: ${$('#sdChurch').value || '-'} (${$('#sdPlace').value || '-'})\nContato: ${$('#sdWho').value || '-'}\n\nLetra:\n\n${sugg.v.join('\n\n')}`;
+const suggText = () => `Sugestão de música para o Projetor de Reuniões\n\nTítulo: ${sugg.t}${sugg.a ? '\nAutor: ' + sugg.a : ''}\nIgreja: ${$('#sdChurch').value || '-'} (${$('#sdPlace').value || '-'})\nContato: ${$('#sdWho').value || '-'}\n\nLetra:\n\n${sugg.v.join('\n\n')}`;
+$('#sdWa').onclick = () => {openLink(waLink(suggText())); closeM('mSend')};
+$('#sdMail').onclick = () => {openLink(mailLink('Sugestão de música: ' + sugg.t, suggText())); closeM('mSend')};
+function feedback() {
+  $('#fbChurch').value = S.church === DEF.church ? '' : S.church; $('#fbWho').value = ''; $('#fbTxt').value = '';
+  $('#fbWa').hidden = !C.suggest.whatsapp; $('#fbMail').hidden = !C.suggest.email;
+  $('#fbContact').textContent = [C.suggest.whatsapp && 'WhatsApp ' + C.suggest.whatsappLabel, C.suggest.email && C.suggest.email].filter(Boolean).join(' · ');
+  closeM('mHelp'); openM('mFb'); setTimeout(() => $('#fbTxt').focus(), 50);
 }
-function openLink(url) {if (IS_APP) window.desktop.openExternal(url); else window.open(url, '_blank', 'noopener')}
-$('#sdWa').onclick = () => {openLink(`https://wa.me/${C.suggest.whatsapp}?text=${encodeURIComponent(suggText())}`); closeM('mSend')};
-$('#sdMail').onclick = () => {openLink(`mailto:${C.suggest.email}?subject=${encodeURIComponent('Sugestão de música: ' + sugg.t)}&body=${encodeURIComponent(suggText())}`); closeM('mSend')};
+const fbText = () => `Pedido de ajuste/melhoria — Projetor de Reuniões ${C.version}\n\n${$('#fbTxt').value.trim()}\n\nIgreja: ${$('#fbChurch').value || '-'}\nContato: ${$('#fbWho').value || '-'}\n(${IS_APP ? 'aplicativo' : 'versão online'})`;
+const fbOk = () => $('#fbTxt').value.trim() || (toast('Escreva o que você precisa.'), false);
+$('#fbWa').onclick = () => {if (fbOk()) {openLink(waLink(fbText())); closeM('mFb')}};
+$('#fbMail').onclick = () => {if (fbOk()) {openLink(mailLink('Pedido de ajuste — Projetor de Reuniões', fbText())); closeM('mFb')}};
+$('#bFb').onclick = feedback;
+
+// ---------- relatórios ----------
+function renderReport() {
+  const days = +$('#repP').value, mt = $('#repM').value, since = days ? Date.now() - days * 864e5 : 0;
+  const L = log.filter(x => x.t >= since && (!mt || x.m === mt));
+  const count = f => {const m = new Map(); for (const x of L) {const k = f(x); if (k) m.set(k, (m.get(k) || 0) + 1)} return [...m].sort((a, b) => b[1] - a[1])};
+  const songsTop = count(x => /^(hinos|louvores|minhas):/.test(x.k) ? x.k : null);
+  const versesTop = count(x => x.k.startsWith('b:') ? x.k : null);
+  const booksTop = count(x => x.k.startsWith('b:') ? D.biblia[+x.k.split(':')[1]]?.n : null);
+  const decksTop = count(x => x.k.startsWith('conteudos:') ? x.k : null);
+  const bars = (rows, name, n = 15) => {
+    if (!rows.length) return `<p class="note">Nada registrado neste período.</p>`;
+    const max = rows[0][1];
+    return `<div class="bars">${rows.slice(0, n).map(([k, c]) => `<div class="bar"><div class="l"><i style="width:${(c / max * 100).toFixed(1)}%"></i><span>${esc(name(k))}</span></div><b>${c}</b></div>`).join('')}</div>`;
+  };
+  $('#repBody').innerHTML = `<div class="stat"><div><b>${L.length}</b><span>vezes que algo foi ao telão</span></div><div><b>${songsTop.length}</b><span>hinos e louvores diferentes</span></div><div><b>${versesTop.length}</b><span>versículos diferentes</span></div></div>
+    <div class="cols"><fieldset class="fs"><legend>Hinos e louvores mais usados</legend>${bars(songsTop, keyName)}</fieldset>
+    <fieldset class="fs"><legend>Versículos mais lidos</legend>${bars(versesTop, keyName)}</fieldset></div>
+    <div class="cols"><fieldset class="fs"><legend>Livros da Bíblia mais lidos</legend>${bars(booksTop, x => x, 10)}</fieldset>
+    <fieldset class="fs"><legend>Slides próprios mais usados</legend>${bars(decksTop, keyName, 10)}</fieldset></div>`;
+}
+function openReport() {
+  const ms = [...new Set([...meetingList(), ...log.map(x => x.m).filter(Boolean)])];
+  $('#repM').innerHTML = `<option value="">Todas as reuniões</option>` + ms.map(m => `<option>${esc(m)}</option>`).join('');
+  closeM('mHelp'); renderReport(); openM('mRep');
+}
+$('#repP').onchange = renderReport; $('#repM').onchange = renderReport;
+$('#bRep').onclick = openReport; $('#bRep2').onclick = openReport;
+$('#repClear').onclick = () => {if (window.confirm('Apagar todos os registros de uso deste computador?')) {log = []; store.set('log', log); renderReport()}};
 
 // ---------- personalizar ----------
-function renderSettings() {
-  $$('#mSet [data-s]').forEach(el => {const k = el.dataset.s; el.type === 'checkbox' ? el.checked = !!S[k] : el.value = S[k]});
-  $('#dimv').textContent = S.bgDim + '%'; $('#sizev').textContent = S.size + '%';
-  $('#themes').innerHTML = Object.entries(THEMES).map(([k, t]) => `<button data-theme="${k}" class="${S.theme === k ? 'on' : ''}" style="background:${t.bg};color:${t.fg}">${t.name}</button>`).join('');
-  $('#symbols').innerHTML = [['none', 'Nenhum'], ...Object.keys(SYMBOLS).map(k => [k, k[0].toUpperCase() + k.slice(1).replace('Biblia', 'Bíblia')]), ['logo', 'Logotipo']]
-    .map(([k, n]) => `<button data-sym="${k}" class="${S.symbol === k ? 'on' : ''}"${k === 'logo' && !S.logo ? ' disabled title="Envie um logotipo primeiro"' : ''}>${k !== 'none' && k !== 'logo' ? `<svg class="i" viewBox="0 0 48 48" style="stroke-width:3">${SYMBOLS[k]}</svg>` : ''}${n}</button>`).join('');
-  $('#thLogo').style.backgroundImage = S.logo ? `url("${S.logo}")` : ''; $('#thLogo').style.backgroundSize = 'contain';
-  $('#thBg').style.backgroundImage = S.bg ? `url("${S.bg}")` : '';
-  paint($('#pvWait'), 'wait'); paint($('#pvText'), 'slide', {text: 'Grandioso és Tu, ó Deus eterno,\nA Ti louvamos com todo o amor;', info: ['12 · Hino de exemplo', '1/4'], bot: ''});
+function applyUI() {
+  const r = document.documentElement; r.dataset.color = S.uiColor; r.dataset.ui = S.uiMode; r.dataset.uifont = S.uiFont;
   $('#brandChurch').textContent = S.church || 'Sua igreja';
+  document.querySelector('meta[name=theme-color]').content = S.uiMode === 'light' ? '#f4f6fc' : '#14213f';
 }
-function applyS() {saveS(); renderSettings(); show()}
+function renderSettings() {
+  $$('#mSet [data-s]').forEach(el => {const k = el.dataset.s; if (document.activeElement === el) return; el.type === 'checkbox' ? el.checked = !!S[k] : el.value = S[k]});
+  $('#dimv').textContent = S.bgDim + '%'; $('#sizev').textContent = S.size + '%'; $('#sizebv').textContent = S.sizeBible + '%'; $('#sizedv').textContent = S.sizeDeck + '%';
+  $('#uiModes').innerHTML = [['dark', 'Escuro'], ['light', 'Claro']].map(([k, n]) => `<button data-uimode="${k}" class="${S.uiMode === k ? 'on' : ''}">${n}</button>`).join('');
+  $('#uiColors').innerHTML = Object.entries(UICOLORS).map(([k, [n, c]]) => `<button data-uicolor="${k}" class="${S.uiColor === k ? 'on' : ''}" style="background:${c}">${n}</button>`).join('');
+  $('#uiFonts').innerHTML = Object.entries(UIFONTS).map(([k, n]) => `<button data-uifont="${k}" class="${S.uiFont === k ? 'on' : ''}" style="font-family:${n === 'Source Sans' ? '\'Source Sans 3\'' : n}">${n}</button>`).join('');
+  $('#themes').innerHTML = Object.entries(THEMES).map(([k, t]) => `<button data-theme="${k}" class="${S.theme === k ? 'on' : ''}" style="background:${t.bg};color:${t.fg};text-shadow:${t.light ? 'none' : ''}">${t.name}</button>`).join('');
+  $('#fonts').innerHTML = Object.entries(FONTS).map(([k, [f, n]]) => `<button data-font="${k}" class="${S.font === k ? 'on' : ''}" style="font-family:'${f}'">${n}</button>`).join('');
+  $('#symbols').innerHTML = [['none', 'Nenhum', ''], ...Object.entries(SYMBOLS).map(([k, s]) => [k, s[0], s]), ['logo', 'Logotipo', '']]
+    .map(([k, n, s]) => `<button data-sym="${k}" class="${S.symbol === k ? 'on' : ''}"${k === 'logo' && !imgURL(S.logo) ? ' disabled title="Envie um logotipo primeiro"' : ''}>${s ? `<svg class="i" viewBox="0 0 ${s[2]} ${s[2]}" style="stroke-width:${s[2] / 12}">${s[1]}</svg>` : ''}${n}</button>`).join('');
+  for (const k of ['wait', 'song', 'bible', 'deck']) $('#th-' + k).style.backgroundImage = imgURL(S.img[k]) ? `url("${imgURL(S.img[k])}")` : '';
+  $('#th-logo').style.backgroundImage = imgURL(S.logo) ? `url("${imgURL(S.logo)}")` : '';
+  paint($('#pvWait'), 'wait');
+  paint($('#pvText'), 'slide', {k: 'song', text: 'Cantarei a linda história\nDe Jesus, meu Salvador;\nCantarei na Sua glória\nCom os santos, com fervor.', info: ['2 · Cantarei a linda história', '1/7'], bot: ''});
+  paint($('#pvBible'), 'slide', {k: 'bible', text: 'Porque Deus amou ao mundo de tal maneira, que deu o seu Filho unigênito; para que todo aquele que nele crê não pereça, mas tenha a vida eterna.', bot: 'João 3:16', info: ['', '']});
+}
+function applyS() {saveS(); applyUI(); renderSettings(); renderMeetings(); show()}
 $('#mSet').addEventListener('input', e => {
   const el = e.target.closest('[data-s]'); if (!el) return;
-  S[el.dataset.s] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value; applyS();
+  S[el.dataset.s] = el.type === 'checkbox' ? el.checked : el.type === 'range' || el.dataset.s === 'weight' ? +el.value : el.value; applyS();
 });
-$('#mSet').addEventListener('click', e => {
+$('#mSet').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.sec) {$$('#setnav button').forEach(x => x.classList.toggle('on', x === b)); $$('.setpane section').forEach(s => s.classList.toggle('on', s.dataset.sec === b.dataset.sec))}
+  if (b.dataset.uimode) {S.uiMode = b.dataset.uimode; applyS()}
+  if (b.dataset.uicolor) {S.uiColor = b.dataset.uicolor; applyS()}
+  if (b.dataset.uifont) {S.uiFont = b.dataset.uifont; applyS()}
   if (b.dataset.theme) {S.theme = b.dataset.theme; applyS()}
+  if (b.dataset.font) {S.font = b.dataset.font; applyS(); document.fonts?.ready.then(() => applyS())}
   if (b.dataset.sym) {S.symbol = b.dataset.sym; applyS()}
-  if (b.dataset.img) pickImage(b.dataset.img);
-  if (b.dataset.imgdel) {S[b.dataset.imgdel] = ''; if (b.dataset.imgdel === 'logo' && S.symbol === 'logo') S.symbol = 'cruz'; applyS()}
+  if (b.dataset.img) {
+    const k = b.dataset.img, data = await pickImage(k === 'logo' ? 900 : 1920, k === 'logo'); if (!data) return;
+    if (k === 'logo') {S.logo = imgPut(data); S.symbol = 'logo'} else S.img = {...S.img, [k]: imgPut(data)};
+    applyS(); gcImages(); toast('Foto aplicada');
+  }
+  if (b.dataset.imgdel) {
+    const k = b.dataset.imgdel;
+    if (k === 'logo') {S.logo = ''; if (S.symbol === 'logo') S.symbol = 'templo'} else {const {[k]: _, ...rest} = S.img; S.img = rest}
+    applyS(); gcImages();
+  }
 });
-function pickImage(kind) {
-  const f = $('#file'); f.accept = 'image/*'; f.value = '';
-  f.onchange = () => {
-    const file = f.files[0]; if (!file) return;
-    const img = new Image(), url = URL.createObjectURL(file);
-    img.onload = () => {  // reduz para caber na memória do app
-      const max = kind === 'bg' ? 1920 : 900, k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      S[kind] = kind === 'bg' ? c.toDataURL('image/jpeg', .84) : c.toDataURL('image/png');
-      if (kind === 'logo') S.symbol = 'logo';
-      applyS(); toast(kind === 'bg' ? 'Imagem de fundo aplicada' : 'Logotipo aplicado');
-    };
-    img.onerror = () => toast('Não consegui abrir essa imagem.');
-    img.src = url;
-  };
-  f.click();
-}
 $('#bExport').onclick = () => {
-  const blob = new Blob([JSON.stringify({app: 'projetor-do-culto', v: 1, settings: S, songs: mine, queue}, null, 1)], {type: 'application/json'});
+  const used = [...Object.values(S.img), S.logo, ...decks.flatMap(d => d.slides.map(s => s.img))].filter(Boolean);
+  const images = Object.fromEntries(used.filter(id => IMG.has(id)).map(id => [id, IMG.get(id)]));
+  const blob = new Blob([JSON.stringify({app: 'projetor-do-culto', v: 2, settings: S, songs: mine, decks, queue, images})], {type: 'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `projetor-do-culto-${(S.church || 'igreja').replace(/[^\w]+/g, '-').toLowerCase()}.json`; a.click();
+  a.download = `projetor-${(S.church || 'igreja').normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
-$('#bImport').onclick = () => {
-  const f = $('#file'); f.accept = '.json,application/json'; f.value = '';
-  f.onchange = async () => {
-    try {
-      const d = JSON.parse(await f.files[0].text());
-      if (d.app !== 'projetor-do-culto') throw 0;
-      S = {...DEF, ...d.settings};
-      const ids = new Set(mine.map(h => h.id));
-      for (const h of d.songs || []) if (h?.id && h.t && Array.isArray(h.v) && !ids.has(h.id)) mine.push({id: String(h.id), n: 0, t: String(h.t), a: String(h.a || ''), v: h.v.map(String)});
-      store.set('songs', mine); indexSongs();
-      if (Array.isArray(d.queue)) {queue = d.queue.filter(k => typeof k === 'string'); store.set('queue', queue)}
-      applyS(); renderList(); toast('Arquivo importado');
-    } catch {toast('Esse arquivo não é uma cópia do Projetor do Culto.')}
-  };
-  f.click();
+$('#bImport').onclick = async () => {
+  const f = await pickFile('.json,application/json'); if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (d.app !== 'projetor-do-culto') throw 0;
+    for (const [id, data] of Object.entries(d.images || {})) if (typeof data === 'string' && data.startsWith('data:image/')) imgPut(data, id);
+    S = {...DEF, ...d.settings, img: {...(d.settings?.img || {})}};
+    if (typeof S.bg === 'string' && S.bg.startsWith('data:')) {S.img.wait = imgPut(S.bg); delete S.bg}
+    if (typeof S.logo === 'string' && S.logo.startsWith('data:')) S.logo = imgPut(S.logo);
+    if (!FONTS[S.font]) S.font = 'montserrat';
+    const ids = new Set(mine.map(h => h.id));
+    for (const h of d.songs || []) if (h?.id && h.t && Array.isArray(h.v) && !ids.has(h.id)) mine.push({id: String(h.id), n: 0, t: String(h.t), a: String(h.a || ''), v: h.v.map(String)});
+    const dids = new Set(decks.map(x => x.id));
+    for (const x of d.decks || []) if (x?.id && Array.isArray(x.slides) && !dids.has(x.id)) decks.push({id: String(x.id), t: String(x.t || 'Slides'), slides: x.slides.map(s => ({layout: LAYOUTS[s.layout] ? s.layout : 'texto', title: String(s.title || ''), text: String(s.text || ''), img: String(s.img || '')}))});
+    store.set('songs', mine); store.set('decks', decks); indexSongs();
+    if (Array.isArray(d.queue)) {queue = d.queue.filter(k => typeof k === 'string'); store.set('queue', queue)}
+    applyS(); renderList(); toast('Arquivo importado');
+  } catch {toast('Esse arquivo não é uma cópia do Projetor de Reuniões.')}
 };
-$('#bReset').onclick = () => {if (window.confirm('Voltar a aparência ao padrão? Suas músicas e a ordem do culto ficam.')) {S = {...DEF}; applyS()}};
-$('#bSet').onclick = () => {renderSettings(); openM('mSet')};
-
-// ---------- janelas ----------
-function openM(id) {$('#' + id).classList.add('show'); if (id === 'mSet') requestAnimationFrame(renderSettings)}
-function closeM(id) {$('#' + id).classList.remove('show')}
-$$('.modal').forEach(m => m.addEventListener('click', e => {if (e.target === m || e.target.closest('[data-close]')) m.classList.remove('show')}));
-let tt; function toast(msg) {const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600)}
-$('#bHelp').onclick = () => openM('mHelp');
-$('#ver').textContent = 'Versão ' + C.version + (IS_APP ? ' · aplicativo' : ' · online');
+$('#bReset').onclick = () => {if (window.confirm('Voltar a aparência ao padrão? Suas músicas, slides e a ordem da reunião ficam.')) {S = {...DEF, church: S.church, place: S.place, meetings: S.meetings, meeting: S.meeting}; applyS(); gcImages()}};
+$('#bSet').onclick = () => {openM('mSet'); renderSettings()};
 
 // ---------- projeção ----------
 $('#bFull').onclick = () => {
@@ -464,6 +687,8 @@ $('#bNext').onclick = () => step(1);
 $('#bBlack').onclick = () => setMode('black');
 $('#bWait').onclick = () => setMode('wait');
 $('#bClear').onclick = () => setMode('clear');
+$('#bHelp').onclick = () => openM('mHelp');
+$('#ver').textContent = 'Versão ' + C.version + (IS_APP ? ' · aplicativo' : ' · online');
 
 function onKey(e) {
   if ($('.modal.show')) {if (e.key === 'Escape') $$('.modal.show').forEach(m => m.classList.remove('show')); return}
@@ -488,14 +713,17 @@ document.addEventListener('keydown', onKey);
 let installEv = null;
 if (!IS_APP) {
   $('#bDown').hidden = false;
-  $('#dlWin').href = C.downloads.win; if (C.downloads.mac) $('#dlMac').href = C.downloads.mac; else {$('#dlMac').removeAttribute('href'); $('#dlMac').style.opacity = .55; $('#dlMac span').textContent = 'Em breve. Enquanto isso, use a versão online no Mac.'}
+  $('#dlWin').href = C.downloads.win;
+  if (C.downloads.mac) $('#dlMac').href = C.downloads.mac;
+  else {$('#dlMac').removeAttribute('href'); $('#dlMac').style.opacity = .55; $('#dlMac span').textContent = 'Em breve. Enquanto isso, use a versão online no Mac.'}
   $('#bDown').onclick = () => openM('mDown');
   addEventListener('beforeinstallprompt', e => {e.preventDefault(); installEv = e; $('#pwaNote').hidden = false});
   $('#bPwa').onclick = () => installEv?.prompt();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
-if (IS_APP && window.desktop.onTelao) window.desktop.onTelao(openTelao);  // menu do app / atalho
+if (IS_APP && window.desktop.onTelao) window.desktop.onTelao(openTelao);
 
 if (!D.hinos.length) toast('Arquivo data.js não encontrado.');
-setTab('hinos'); renderWork(); show();
-}
+applyUI(); renderMeetings(); setTab('hinos'); renderWork(); show();
+document.fonts?.ready.then(() => show());
+})();
