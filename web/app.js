@@ -488,7 +488,7 @@ document.addEventListener('keydown', onKey);
 let installEv = null;
 if (!IS_APP) {
   $('#bDown').hidden = false;
-  $('#dlWin').href = C.downloads.win; $('#dlMac').href = C.downloads.mac;
+  $('#dlWin').href = C.downloads.win; if (C.downloads.mac) $('#dlMac').href = C.downloads.mac; else {$('#dlMac').removeAttribute('href'); $('#dlMac').style.opacity = .55; $('#dlMac span').textContent = 'Em breve. Enquanto isso, use a versão online no Mac.'}
   $('#bDown').onclick = () => openM('mDown');
   addEventListener('beforeinstallprompt', e => {e.preventDefault(); installEv = e; $('#pwaNote').hidden = false});
   $('#bPwa').onclick = () => installEv?.prompt();
