@@ -1,0 +1,23 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-12T18:06:17.638Z",
+        "reason": "Claude decided: same Inter choice, lowercase match"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "entregas/projetor-do-culto/web/index.html"
+        ],
+        "createdAt": "2026-12-12T18:06:19.018Z",
+        "reason": "Claude decided: dot marks genuinely live on-air projection state"
+      }
+    ]
+  }
+}
