@@ -56,7 +56,7 @@
  <div class="main">
   <aside class="lib">
    <nav class="seg" id="tabs">
-    <button data-tab="hinos" class="on">Hinário</button><button data-tab="louvores">Louvores</button><button data-tab="minhas">Minhas</button><button data-tab="conteudos" title="Avisos, estudos, imagens e slides criados por você">Slides</button><button data-tab="biblia">Bíblia</button>
+    <button data-tab="hinos" class="on">Hinário</button><button data-tab="louvores">Louvores</button><button data-tab="minhas" title="Novos hinos e louvores criados aqui">Novos</button><button data-tab="conteudos" title="Avisos, estudos, imagens e slides criados por você">Slides</button><button data-tab="biblia">Bíblia</button>
    </nav>
    <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" type="search" autocomplete="off" spellcheck="false" aria-label="Buscar"></div>
    <div class="libbar" id="libbar"></div>
@@ -113,7 +113,9 @@
    <section data-sec="app">
     <fieldset class="fs"><legend>Modo</legend><div class="chips" id="uiModes"></div></fieldset>
     <fieldset class="fs"><legend>Cor do painel</legend><div class="sw" id="uiColors"></div></fieldset>
+    <fieldset class="fs"><legend>Idioma</legend><div class="chips" id="langs"></div><p class="note">Muda os textos do painel. As letras dos hinos e louvores continuam como estão; a Bíblia passa para uma versão em inglês.</p></fieldset>
     <fieldset class="fs"><legend>Fonte do painel</legend><div class="chips" id="uiFonts"></div></fieldset>
+    <fieldset class="fs"><legend>Símbolo do app</legend><div class="chips" id="appSyms"></div><p class="note">Aparece no alto do painel, na tela inicial e no ícone da aba do navegador.</p></fieldset>
    </section>
    <section data-sec="telao">
     <fieldset class="fs"><legend>Fundo do telão</legend><div class="sw" id="themes"></div></fieldset>
@@ -142,6 +144,16 @@
      <label>Espessura da letra<select data-s="weight"><option value="500">Normal</option><option value="650">Seminegrito (recomendado)</option><option value="780">Negrito</option></select></label>
      <label class="chk"><input type="checkbox" data-s="upper">Tudo em MAIÚSCULAS</label>
      <label class="chk"><input type="checkbox" data-s="showInfo">Mostrar número e título do hino no alto da tela</label>
+    </fieldset>
+    <fieldset class="fs"><legend>Bíblia</legend>
+     <label>Versão<select data-s="bible" id="bibSel"></select></label>
+     <label class="chk"><input type="checkbox" data-s="wj">Destacar as palavras de Jesus <small class="note">(na BPM e na King James, que marcam essas falas)</small></label>
+     <label class="chk"><input type="checkbox" data-s="showVer">Mostrar a sigla da versão junto da referência (ex.: João 3:16 · KJV)</label>
+     <p class="note" id="bibCred"></p>
+    </fieldset>
+    <fieldset class="fs"><legend>Informações de apoio nos hinos</legend>
+     <label class="chk"><input type="checkbox" data-s="cues">Mostrar no telão quem canta cada parte e as repetições</label>
+     <p class="note">Aparecem só nos hinos e louvores que têm essas marcações: [Homens], [Mulheres] e [Todos] numa linha, [2x] para repetir e (texto) para o eco ou resposta. Desligando, o telão mostra só a letra.</p>
     </fieldset>
    </section>
    <section data-sec="espera">
@@ -183,16 +195,22 @@
  <header><h2 id="edTitle">Nova música</h2><button class="ghost icon" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
  <div class="body"><div class="cols">
   <div style="display:grid;gap:12px;align-content:start">
-   <label>Título<input id="edT" maxlength="100" placeholder="Ex.: Grandioso és tu"></label>
+   <div class="edhow"><button id="edImp"><svg class="i"><use href="#i-upload"/></svg>Importar PowerPoint</button><div class="seg" id="edMode"><button data-mode="text" class="on">Colar a letra</button><button data-mode="pages">Tela por tela</button></div></div>
+   <div class="row2"><label>Título<input id="edT" maxlength="100" placeholder="Ex.: Grandioso és tu"></label>
+    <label>Tipo<select id="edK"><option value="hino">Hino</option><option value="louvor">Louvor</option></select></label></div>
    <label>Autor ou observação (opcional)<input id="edA" maxlength="100"></label>
-   <label>Letra <span class="ed-count" id="edCount"></span><textarea id="edV" rows="16" placeholder="Cole ou digite a letra.&#10;&#10;Deixe uma linha em branco entre as estrofes:&#10;cada estrofe vira uma tela no telão."></textarea></label>
+   <div class="cuebar" id="cueBar" title="Marcações de apoio: clique para inserir onde está o cursor"><span>Apoio:</span><button data-cue="[Homens]">Homens</button><button data-cue="[Mulheres]">Mulheres</button><button data-cue="[Todos]">Todos</button><button data-cue="[2x]">2×</button><button data-cue="[3x]">3×</button></div>
+   <label id="edTextWrap">Letra <span class="ed-count" id="edCount"></span><textarea id="edV" rows="14" placeholder="Cole ou digite a letra.&#10;&#10;Deixe uma linha em branco entre as estrofes:&#10;cada estrofe vira uma tela no telão."></textarea></label>
+   <div id="edPages" hidden></div>
   </div>
   <div style="display:grid;gap:10px;align-content:start">
    <label>Como fica a 1ª tela</label><div class="screen" id="pvEd"></div>
    <p class="note">Dica: estrofes de até 6 linhas ficam com letra bem grande. Para repetir o coro, cole-o de novo onde ele é cantado.</p>
+   <p class="note"><b>Apoio:</b> [Homens], [Mulheres] ou [Todos] numa linha sozinha mostram quem canta o trecho; [2x] no fim da linha indica repetição; (texto) entre parênteses aparece como eco ou resposta.</p>
+   <p class="note"><b>Salvar</b> guarda a música na aba Novos, só neste computador. <b>Enviar para a lista oficial</b> manda a letra para a equipe do Auditório revisar: aprovada, ela sai da aba Novos e entra em Hinário ou Louvores para todas as igrejas na próxima versão do app.</p>
   </div>
  </div></div>
- <footer><button class="ghost" id="edDel" hidden><svg class="i"><use href="#i-trash"/></svg>Excluir</button><span class="sp"></span><button data-close>Cancelar</button><button id="edSend"><svg class="i"><use href="#i-send"/></svg>Salvar e sugerir ao Auditório</button><button class="pri" id="edSave"><svg class="i"><use href="#i-check"/></svg>Salvar</button></footer>
+ <footer><button class="ghost" id="edDel" hidden><svg class="i"><use href="#i-trash"/></svg>Excluir</button><span class="sp"></span><button data-close>Cancelar</button><button id="edSend"><svg class="i"><use href="#i-send"/></svg>Enviar para a lista oficial</button><button class="pri" id="edSave"><svg class="i"><use href="#i-check"/></svg>Salvar</button></footer>
 </div></div>
 
 <!-- Editor de slides próprios -->
@@ -281,13 +299,13 @@
   </div>
   <div class="chips"><button id="bFb"><svg class="i"><use href="#i-chat"/></svg>Pedir ajuste ou melhoria</button><button id="bRep2"><svg class="i"><use href="#i-chart"/></svg>Relatórios de uso</button></div>
   <div class="credit"><p>Criado pelo <b>Auditório Evangélico de Manaus</b>.</p><p>Toda honra e toda glória sejam dadas ao nosso Senhor Jesus!</p></div>
-  <p class="note">Texto bíblico: Bíblia Livre (BLIVRE), © 2018 Diego Santos, Mario Sérgio e Marco Teles, licença CC BY 3.0 BR. Hinário: Hinos e Cânticos. <span id="ver"></span></p>
+  <p class="note"><span>Bíblias: Bíblia Livre (© 2018 Diego Santos, Mario Sérgio e Marco Teles, CC BY 3.0 BR); Nova Bíblia Viva (© Biblica, CC BY-SA 4.0); Bíblia Portuguesa Mundial, King James e Berean Standard Bible (domínio público). Hinário: Hinos e Cânticos.</span> <span id="ver"></span></p>
  </div>
 </div></div>
 
 <input type="file" id="file" hidden>
 <div class="toast" id="toast"></div>
-<script src="config.js"></script><script src="fundos/fundos.js"></script>
+<script src="i18n.js"></script><script src="config.js"></script><script src="fundos/fundos.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

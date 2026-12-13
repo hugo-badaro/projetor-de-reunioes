@@ -67,8 +67,12 @@ const DEF = {
   uiMode: 'dark', uiColor: 'azul', uiFont: 'manrope',
   theme: 'azul', img: {}, logo: '', bgDim: 45,
   font: 'montserrat', weight: 650, size: 100, sizeBible: 100, sizeDeck: 100, upper: false, showInfo: true,
+  bible: 'blivre', wj: true, showVer: false, cues: true, appSym: 'templo', lang: 'pt',
   waitTitle: '', waitText: 'Vinde a mim, todos os que estais cansados e sobrecarregados, e eu vos aliviarei.', waitRef: 'Mateus 11:28', symbol: 'templo', showMeeting: true
 };
+const LANGDEF = {pt: {waitText: DEF.waitText, waitRef: DEF.waitRef, meetings: DEF.meetings},
+  en: {waitText: 'Come unto me, all ye that labour and are heavy laden, and I will give you rest.', waitRef: 'Matthew 11:28',
+    meetings: 'Gospel preaching meeting\nBible study meeting\nPrayer meeting\nLord’s Supper\nBible school\nYouth meeting'}};
 let S = {...DEF, ...store.get('settings', {})};
 // migração da versão 1.0 (fotos dentro das configurações, nomes de fonte antigos)
 if (typeof S.bg === 'string' && S.bg.startsWith('data:')) {const id = imgPut(S.bg); S.img = {wait: id, ...(S.bgOnText ? {song: id, bible: id} : {})}}
@@ -83,7 +87,25 @@ saveS();
 
 // ---------- dados ----------
 const ABBR = 'Gn Êx Lv Nm Dt Js Jz Rt 1Sm 2Sm 1Rs 2Rs 1Cr 2Cr Ed Ne Et Jó Sl Pv Ec Ct Is Jr Lm Ez Dn Os Jl Am Ob Jn Mq Na Hc Sf Ag Zc Ml Mt Mc Lc Jo At Rm 1Co 2Co Gl Ef Fp Cl 1Ts 2Ts 1Tm 2Tm Tt Fm Hb Tg 1Pe 2Pe 1Jo 2Jo 3Jo Jd Ap'.split(' ');
-D.biblia.forEach((b, i) => {b.ab = ABBR[i]; b.key = norm(b.n.replace(/\s+/g, ''))});
+const ABBR_EN = 'Gen Exod Lev Num Deut Josh Judg Ruth 1Sam 2Sam 1Kgs 2Kgs 1Chr 2Chr Ezra Neh Esth Job Ps Prov Eccl Song Isa Jer Lam Ezek Dan Hos Joel Amos Obad Jonah Mic Nah Hab Zeph Hag Zech Mal Matt Mark Luke John Acts Rom 1Cor 2Cor Gal Eph Phil Col 1Thess 2Thess 1Tim 2Tim Titus Phlm Heb Jas 1Pet 2Pet 1John 2John 3John Jude Rev'.split(' ');
+// versões da Bíblia: só traduções de domínio público ou licença livre (as outras exigem licença da editora)
+const BV = {blivre: ['Bíblia Livre', 'BLIVRE', 'pt', 'CC BY 3.0 BR'], bpm: ['Bíblia Portuguesa Mundial', 'BPM', 'pt', 'Domínio público'], onbv: ['Nova Bíblia Viva', 'NBV', 'pt', 'Biblica, CC BY-SA 4.0'],
+  kjv: ['King James Version', 'KJV', 'en', 'Domínio público'], bsb: ['Berean Standard Bible', 'BSB', 'en', 'Domínio público']};
+const BIBLIAS = window.BIBLIAS = window.BIBLIAS || {};
+BIBLIAS.blivre = D.biblia;
+let BIB = D.biblia;
+const prepBible = (books, lang) => books.forEach((b, i) => {b.ab = (lang === 'en' ? ABBR_EN : ABBR)[i]; b.key = norm(b.n.replace(/\s+/g, ''))});
+prepBible(BIB, 'pt');
+async function useBible(id) {
+  if (!BV[id]) id = 'blivre';
+  if (!BIBLIAS[id]) try {await loadScript('biblias/' + id + '.js')} catch {toast('Não consegui carregar essa versão da Bíblia.'); return}
+  BIB = BIBLIAS[id]; if (!BIB.ready) {prepBible(BIB, BV[id][2]); BIB.ready = true}
+  S.bible = id; saveS();
+  if (live?.item.kind === 'biblia') {const it = chapterItem(live.item.bi, live.item.ci); live = {item: it, idx: Math.min(live.idx, it.slides.length - 1)}}
+  if (cur?.kind === 'biblia') openItem(`b:${cur.bi}:${cur.ci}`, true); else renderList();
+  show(); if ($('#mSet').classList.contains('show')) renderSettings();
+}
+const loadScript = src => new Promise((ok, no) => {const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e)});
 let mine = store.get('songs', []), decks = store.get('decks', []);
 const songs = {hinos: D.hinos, louvores: D.louvores, minhas: mine};
 const indexSongs = () => {for (const k in songs) for (const h of songs[k]) h.hay = norm(h.n + ' ' + h.t + ' ' + h.v.join(' '))};
@@ -95,7 +117,7 @@ let log = store.get('log', []);
 let tab = 'hinos', cur = null, live = null, mode = 'wait', bookSel = null, popup = null;
 
 function songItem(kind, h) {
-  const label = kind === 'hinos' ? 'Hino ' + h.n : kind === 'louvores' ? 'Louvor' : 'Minha música';
+  const label = kind === 'hinos' ? 'Hino ' + h.n : kind === 'louvores' ? 'Louvor' : h.k === 'louvor' ? 'Novo louvor' : 'Novo hino';
   return {key: kind + ':' + h.id, kind, title: h.t, label, sub: h.a, song: h,
     slides: h.v.map((t, i) => ({k: 'song', text: t, info: [kind === 'hinos' ? h.n + ' · ' + h.t : h.t, (i + 1) + '/' + h.v.length], bot: ''}))};
 }
@@ -104,13 +126,13 @@ function deckItem(d) {
     slides: d.slides.map((s, i) => ({k: 'deck', ...s, text: s.text || '', info: [d.t, (i + 1) + '/' + d.slides.length], bot: ''}))};
 }
 function chapterItem(bi, ci, vi = 0) {
-  const b = D.biblia[bi], ref = b.n + ' ' + (ci + 1);
+  const b = BIB[bi], ref = b.n + ' ' + (ci + 1);
   return {key: `b:${bi}:${ci}`, kind: 'biblia', title: ref, label: 'Bíblia', sub: b.c[ci].length + ' versículos', bi, ci, start: vi,
-    slides: b.c[ci].map((t, i) => ({k: 'bible', text: t, num: i + 1, info: ['', ''], bot: ref + ':' + (i + 1)}))};
+    slides: b.c[ci].map((t, i) => ({k: 'bible', text: t, num: i + 1, info: ['', ''], bot: ref + ':' + (i + 1) + (S.showVer ? ' · ' + BV[S.bible][1] : '')}))};
 }
 function itemFromKey(key) {
   const [k, a, c, v] = key.split(':');
-  if (k === 'b') return D.biblia[+a]?.c[+c] ? chapterItem(+a, +c, +v || 0) : null;
+  if (k === 'b') return BIB[+a]?.c[+c] ? chapterItem(+a, +c, +v || 0) : null;
   if (k === 'conteudos') {const d = decks.find(x => x.id === a); return d && d.slides.length ? deckItem(d) : null}
   const h = songs[k]?.find(x => x.id === a);
   return h ? songItem(k, h) : null;
@@ -118,7 +140,7 @@ function itemFromKey(key) {
 const baseKey = k => k.split(':').slice(0, 3).join(':');
 function keyName(key) {
   const [k, a, c, v] = key.split(':');
-  if (k === 'b') {const b = D.biblia[+a]; return b ? `${b.n} ${+c + 1}${v != null && v !== '' ? ':' + (+v + 1) : ''}` : '?'}
+  if (k === 'b') {const b = BIB[+a]; return b ? `${b.n} ${+c + 1}${v != null && v !== '' ? ':' + (+v + 1) : ''}` : '?'}
   if (k === 'conteudos') return decks.find(x => x.id === a)?.t || '(slides excluídos)';
   const h = songs[k]?.find(x => x.id === a);
   return h ? (k === 'hinos' ? h.n + ' · ' : '') + h.t : '(removida)';
@@ -152,7 +174,20 @@ function slideHTML(s) {
     return `<div class="s-deck"><h2>${esc(s.title)}</h2><div class="s-main"><div class="s-text d">${esc(s.text)}</div></div></div>`;
   }
   return `<div class="lay"><div class="s-top">${S.showInfo && s.k === 'song' ? `<span>${esc(s.info[0])}</span><span>${esc(s.info[1])}</span>` : ''}</div>
-    <div class="s-main"><div class="s-text${s.k === 'bible' ? ' b' : ''}">${esc(s.text)}</div></div><div class="s-bot">${esc(s.bot)}</div></div>`;
+    <div class="s-main"><div class="s-text${s.k === 'bible' ? ' b' : ''}">${richHTML(s.text, s.k)}</div></div><div class="s-bot">${esc(s.bot)}</div></div>`;
+}
+// marcações de apoio: [Homens] numa linha = quem canta; [2x] / [H] / [M] / [T] no fim da linha; (texto) = eco/resposta; ⟦…⟧ = fala de Jesus
+const PART = {H: 'Homens', M: 'Mulheres', T: 'Todos'};
+const plainText = t => String(t).replace(/[⟦⟧]/g, '');
+function richHTML(t, k) {
+  const h = esc(t);
+  if (k === 'bible') return S.wj ? h.replace(/⟦/g, '<span class="wj">').replace(/⟧/g, '</span>') : h.replace(/[⟦⟧]/g, '');
+  if (k !== 'song') return h;
+  if (!S.cues) return h.replace(/^[ \t]*\[[^\]\n]+\][ \t]*(\n|$)/gm, '').replace(/[ \t]*\[[^\]\n]+\]/g, '').trim();
+  return h.replace(/^[ \t]*\[([^\]\n]+)\][ \t]*$/gm, (_, x) => `<span class="cue-l">${T(PART[x] || x)}</span>`)
+    .replace(/[ \t]*\[(\d)x\]/gi, (_, n) => ` <span class="cue">${n}×</span>`)
+    .replace(/[ \t]*\[([^\]\n]+)\]/g, (_, x) => ` <span class="cue">${T(PART[x] || x)}</span>`)
+    .replace(/\(([^()\n]+)\)/g, '<span class="echo">($1)</span>');
 }
 // desenha um estado no host: m = 'slide' | 'wait' | 'clear' | 'black'
 function paint(host, m, slide) {
@@ -184,6 +219,7 @@ const liveSlide = () => live ? live.item.slides[live.idx] : null;
 function nextTarget() {
   if (!live) return cur ? {item: cur, idx: cur.start || 0} : null;
   if (live.idx + 1 < live.item.slides.length) return {item: live.item, idx: live.idx + 1};
+  if (SONG[live.item.kind] && !live.end) return {item: live.item, end: true};  // depois da última tela: tela preta de encerramento
   const qi = queue.findIndex(k => baseKey(k) === live.item.key), nk = qi > -1 && queue[qi + 1];
   const it = nk && itemFromKey(nk);
   return it ? {item: it, idx: it.start || 0, fromQueue: true} : null;
@@ -193,8 +229,8 @@ function show() {
   paint($('#live'), m, liveSlide());
   if (popup && !popup.closed) paint(popup.document.getElementById('st'), m, liveSlide());
   const nx = nextTarget();
-  paint($('#nextScr'), nx ? 'slide' : 'black', nx && nx.item.slides[nx.idx]);
-  $('#nextMeta').innerHTML = nx ? `<b>${esc(nx.fromQueue ? 'Próximo da ordem' : nx.item === live?.item ? 'Tela ' + (nx.idx + 1) + ' de ' + nx.item.slides.length : 'Comece por aqui')}</b>${esc(nx.item.title)}` : 'Nada na sequência';
+  paint($('#nextScr'), nx && !nx.end ? 'slide' : 'black', nx && !nx.end && nx.item.slides[nx.idx]);
+  $('#nextMeta').innerHTML = nx?.end ? `<b>Fim ${live.item.kind === 'louvores' || live.item.song?.k === 'louvor' ? 'do louvor' : 'do hino'}</b>Tela preta até você escolher o próximo` : nx ? `<b>${esc(nx.fromQueue ? 'Próximo da ordem' : nx.item === live?.item ? 'Tela ' + (nx.idx + 1) + ' de ' + nx.item.slides.length : 'Comece por aqui')}</b>${esc(nx.item.title)}` : 'Nada na sequência';
   $$('#work [data-i]').forEach(el => el.classList.toggle('live', mode === 'slide' && live?.item.key === cur?.key && +el.dataset.i === live.idx));
   const off = mode === 'slide' && live && live.item.key !== cur?.key;
   $('#airbar').classList.toggle('show', !!off);
@@ -224,14 +260,19 @@ function project(item, idx) {
   live = {item, idx}; mode = 'slide'; show();
   if (cur?.key === item.key) document.querySelector(`#work [data-i="${live.idx}"]`)?.scrollIntoView({block: 'nearest', behavior: 'smooth'});
 }
+const SONG = {hinos: 1, louvores: 1, minhas: 1};
 function step(d) {
   if (!live) {if (cur) project(cur, cur.start || 0); return}
-  if (mode !== 'slide') {mode = 'slide'; return show()}
+  if (live.end && d < 0) {live.end = false; mode = 'slide'; return show()}  // volta da tela preta para a última tela
+  if (mode !== 'slide' && !live.end) {mode = 'slide'; return show()}
   const n = live.idx + d;
-  if (n >= 0 && n < live.item.slides.length) return project(live.item, n);
-  if (d > 0) {const nx = nextTarget(); if (nx?.fromQueue) {openItem(queue[queue.findIndex(k => baseKey(k) === live.item.key) + 1]); project(nx.item, nx.idx)}}
+  if (!live.end && n >= 0 && n < live.item.slides.length) return project(live.item, n);
+  if (d < 0) return;
+  const nx = nextTarget();
+  if (nx?.end) {live.end = true; mode = 'black'; return show()}
+  if (nx?.fromQueue) {openItem(queue[queue.findIndex(k => baseKey(k) === live.item.key) + 1]); project(nx.item, nx.idx)}
 }
-function setMode(m) {mode = mode === m ? (live ? 'slide' : 'wait') : m; show()}
+function setMode(m) {if (live) live.end = false; mode = mode === m ? (live ? 'slide' : 'wait') : m; show()}
 
 // ---------- área central ----------
 function openItem(key, keepScroll) {
@@ -249,12 +290,12 @@ function openItem(key, keepScroll) {
 function cardHTML(s, i) {
   const im = s.k === 'deck' ? imgURL(s.img) : '';
   const txt = s.k === 'deck' ? [s.title, s.text].filter(Boolean).join('\n\n') : s.text;
-  return `<div class="card${im ? ' img' : ''}" data-i="${i}"${im ? ` style="background-image:url('${im}')"` : ''}><span class="no">${i + 1}</span><span class="tag">NO AR</span><span>${esc(txt.length > 220 ? txt.slice(0, 220) + '…' : txt)}</span></div>`;
+  return `<div class="card${im ? ' img' : ''}" data-i="${i}"${im ? ` style="background-image:url('${im}')"` : ''}><span class="no">${i + 1}</span><span class="tag">${T('NO AR')}</span><span>${esc(txt.length > 220 ? txt.slice(0, 220) + '…' : txt)}</span></div>`;
 }
 function renderWork() {
   const w = $('#work');
   if (!cur) {
-    w.innerHTML = `<div class="welcome"><span class="mark"><svg class="temple" viewBox="0 0 64 64">${TEMPLE}</svg></span>
+    w.innerHTML = `<div class="welcome"><span class="mark">${markSVG()}</span>
       <h2>Tudo pronto para a reunião</h2><p>Escolha um hino, uma passagem ou um slide na coluna da esquerda.</p>
       <div class="steps">
        <div><b>1</b><p>Ligue o projetor como segunda tela e clique em <b>Abrir telão</b>.<br><small>${IS_APP ? 'O telão abre sozinho em tela cheia no projetor.' : 'Arraste a janela até o projetor e dê dois cliques nela.'}</small></p></div>
@@ -267,14 +308,14 @@ function renderWork() {
   const acts = [
     `<button id="aQ" class="${inQ ? 'on' : ''}">${ic(inQ ? 'check' : 'plus')}${inQ ? 'Na ordem da reunião' : 'Ordem da reunião'}</button>`,
     bib ? `<button id="aPc" class="icon" title="Capítulo anterior">${ic('left')}</button><button id="aNc" class="icon" title="Próximo capítulo">${ic('right')}</button>` : '',
-    cur.kind === 'hinos' || cur.kind === 'louvores' ? `<button id="aDup" title="Cria uma cópia em Minhas músicas para editar">${ic('copy')}Copiar e editar</button>` : '',
+    cur.kind === 'hinos' || cur.kind === 'louvores' ? `<button id="aDup" title="Cria uma cópia na aba Novos para editar">${ic('copy')}Copiar e editar</button>` : '',
     cur.kind === 'minhas' ? `<button id="aEd">${ic('edit')}Editar</button>` : '',
     cur.kind === 'conteudos' ? `<button id="aDk">${ic('edit')}Editar slides</button>` : '',
     `<button id="aGo" class="pri">${ic('play')}Projetar do início</button>`
   ].join('');
   w.innerHTML = `<div class="whead"><div class="ttl"><div class="k">${esc(cur.label)}</div><h1>${esc(cur.title)}</h1>${cur.sub ? `<div class="a">${esc(cur.sub)}</div>` : ''}</div><div class="wact">${acts}</div></div>
     <div class="slides${bib ? ' verses' : ''}">${cur.slides.map((s, i) => bib
-      ? `<div class="verse" data-i="${i}"><b>${s.num}</b><span>${esc(s.text)}</span><span class="tag">NO AR</span></div>`
+      ? `<div class="verse" data-i="${i}"><b>${s.num}</b><span>${richHTML(s.text, 'bible')}</span><span class="tag">${T('NO AR')}</span></div>`
       : cardHTML(s, i)).join('')}</div>`;
   show();
 }
@@ -284,15 +325,15 @@ $('#work').addEventListener('click', e => {
   if (b.id === 'aQ') {toggleQ(cur.kind === 'biblia' ? `${cur.key}:${live?.item.key === cur.key ? live.idx : 0}` : cur.key); renderWork()}
   if (b.id === 'aPc' || b.id === 'aNc') moveChapter(b.id === 'aNc' ? 1 : -1);
   if (b.id === 'aGo') project(cur, 0);
-  if (b.id === 'aDup') editSong({t: cur.title, a: cur.sub || '', v: cur.song.v}, true);
+  if (b.id === 'aDup') editSong({t: cur.title, a: cur.sub || '', v: cur.song.v}, true, cur.kind === 'louvores' ? 'louvor' : 'hino');
   if (b.id === 'aEd') editSong(cur.song);
   if (b.id === 'aDk') editDeck(cur.deck);
 });
 $('#bGoLive').onclick = () => live && openItem(live.item.key);
 function moveChapter(d) {
   let bi = cur.bi, ci = cur.ci + d;
-  if (ci < 0) {if (--bi < 0) return; ci = D.biblia[bi].c.length - 1}
-  if (ci >= D.biblia[bi].c.length) {if (++bi >= D.biblia.length) return; ci = 0}
+  if (ci < 0) {if (--bi < 0) return; ci = BIB[bi].c.length - 1}
+  if (ci >= BIB[bi].c.length) {if (++bi >= BIB.length) return; ci = 0}
   openItem(`b:${bi}:${ci}`);
 }
 
@@ -333,25 +374,28 @@ function parseRef(q) {  // "jo 3 16", "1 co 13:4", "salmos 23"
   const m = q.toLowerCase().replace(/\s+/g, ' ').trim().match(/^([123]?\s?[a-zà-ú]+)\.?\s*(\d+)?(?:[\s:.,]+(\d+))?/);
   if (!m) return null;
   const raw = m[1].replace(/\s/g, ''), k = norm(raw);
-  let bi = D.biblia.findIndex(b => b.ab.toLowerCase() === raw);  // "jo" = João, "jó" = Jó
-  if (bi < 0) bi = D.biblia.findIndex(b => norm(b.ab) === k);
-  if (bi < 0) bi = D.biblia.findIndex(b => b.key.startsWith(k));
+  // abreviações e nomes em português valem em qualquer versão (a ordem dos 66 livros é a mesma)
+  const PTB = D.biblia, ENB = BIBLIAS.kjv || BIBLIAS.bsb || [], ptab = i => ABBR[i].toLowerCase(), enab = i => ABBR_EN[i].toLowerCase();
+  const tries = [i => ptab(i) === raw, i => BIB[i].ab.toLowerCase() === raw, i => norm(ptab(i)) === k, i => norm(enab(i)) === k,  // "jo" = João, "jó" = Jó
+    i => PTB[i].key.startsWith(k), i => BIB[i].key.startsWith(k), i => !!ENB[i] && norm(ENB[i].n.replace(/\s+/g, '')).startsWith(k)];
+  let bi = -1;
+  for (const t of tries) {bi = BIB.findIndex((_, i) => t(i)); if (bi > -1) break}
   return bi < 0 ? null : {bi, c: m[2] ? +m[2] : null, v: m[3] ? +m[3] : null};
 }
-const PH = {hinos: 'Número, título ou trecho do hino', louvores: 'Título ou trecho do louvor', minhas: 'Buscar nas suas músicas', conteudos: 'Buscar nos seus slides', biblia: 'Ex.: João 3 16 · Sl 23 · 1 Co 13:4'};
+const PH = {hinos: 'Número, título ou trecho do hino', louvores: 'Título ou trecho do louvor', minhas: 'Buscar nos novos hinos e louvores', conteudos: 'Buscar nos seus slides', biblia: 'Ex.: João 3 16 · Sl 23 · 1 Co 13:4'};
 function renderList() {
   const q = $('#q').value.trim(), L = $('#list');
-  $('#libbar').innerHTML = tab === 'minhas' ? `<button class="pri" id="lNew">${ic('plus')}Nova música</button>`
+  $('#libbar').innerHTML = tab === 'minhas' ? `<button class="pri" id="lNew">${ic('plus')}Novo hino ou louvor</button>`
     : tab === 'conteudos' ? `<button class="pri" id="lDeck">${ic('plus')}Novos slides</button>` : '';
   if (tab === 'biblia') {
     const r = q ? parseRef(q) : null, bi = q ? r?.bi : bookSel;
-    $('#count').textContent = '';
+    $('#count').innerHTML = `<select id="bibVer" title="Versão da Bíblia">${Object.entries(BV).map(([k, v]) => `<option value="${k}"${S.bible === k ? ' selected' : ''}>${v[1]} · ${v[0]}</option>`).join('')}</select>`;
     if (bi == null) {
       L.innerHTML = (q ? `<div class="empty">Livro não encontrado. Tente “João 3 16” ou “Salmos 23”.</div>` : '') +
-        ['Antigo Testamento', 'Novo Testamento'].map((t, s) => `<div class="sec">${t}</div><div class="books">${D.biblia.slice(s ? 39 : 0, s ? 66 : 39).map((b, j) =>
-          `<button data-book="${j + (s ? 39 : 0)}" title="${esc(b.n)} (${esc(b.ab)})">${esc(b.n)}<b>${esc(b.ab)}</b></button>`).join('')}</div>`).join('');
+        ['Antigo Testamento', 'Novo Testamento'].map((t, s) => `<div class="sec">${t}</div><div class="books">${BIB.slice(s ? 39 : 0, s ? 66 : 39).map((b, j) =>
+          `<button data-book="${j + (s ? 39 : 0)}" title="${esc(b.n)} (${esc(b.ab)})"><span>${esc(b.n)}</span></button>`).join('')}</div>`).join('');
     } else {
-      const b = D.biblia[bi];
+      const b = BIB[bi];
       L.innerHTML = `<div class="bookhead"><button class="ghost icon" data-back title="Voltar aos livros">${ic('left')}</button>${esc(b.n)} <span class="count" style="padding:0">${b.c.length} capítulos</span></div>
         <div class="grid">${b.c.map((_, i) => `<button data-ch="${bi}:${i}" class="${cur?.key === `b:${bi}:${i}` ? 'on' : ''}" title="${esc(b.n)} ${i + 1}">${i + 1}</button>`).join('')}</div>` +
         (q && r ? `<p class="hint" style="padding:12px 8px">Tecle <kbd>Enter</kbd> para abrir ${esc(b.n)} ${r.c || 1}${r.v ? ':' + r.v + ' e projetar' : ''}.</p>` : '');
@@ -373,14 +417,14 @@ function renderList() {
   let res = !q ? all : /^\d+$/.test(q) && tab === 'hinos' ? all.filter(h => String(h.n).startsWith(q)).sort((a, b) => (b.n == q) - (a.n == q))
     : all.filter(h => n.split(' ').every(w => h.hay.includes(w)));
   const total = res.length; res = res.slice(0, 300);
-  $('#count').textContent = q ? `${total} encontrado${total === 1 ? '' : 's'}` : `${total} ${tab === 'hinos' ? 'hinos' : tab === 'louvores' ? 'louvores' : 'músicas suas'}`;
+  $('#count').textContent = q ? `${total} encontrado${total === 1 ? '' : 's'}` : `${total} ${tab === 'hinos' ? 'hinos' : tab === 'louvores' ? 'louvores' : 'novos'}`;
   L.innerHTML = res.map(h => {
     const key = tab + ':' + h.id, inQ = queue.some(k => baseKey(k) === key);
     return `<div class="row${cur?.key === key ? ' cur' : ''}" data-key="${esc(key)}" tabindex="0"><span class="n">${tab === 'hinos' ? h.n : '♪'}</span>
       <span><span class="t">${esc(h.t)}</span><span class="s">${esc(h.v[0].split('\n')[0])}</span></span>
       <button class="add${inQ ? ' in' : ''}" data-q="${esc(key)}" title="${inQ ? 'Tirar da' : 'Pôr na'} ordem da reunião">${ic(inQ ? 'check' : 'plus')}</button></div>`;
   }).join('') + (total > 300 ? `<p class="hint" style="padding:8px">Mostrando 300. Refine a busca.</p>` : '')
-    + (!total ? `<div class="empty">${tab === 'minhas' && !q ? 'Você ainda não adicionou músicas.<br>Clique em <b>Nova música</b> para criar a primeira.' : 'Nada encontrado.'}</div>` : '');
+    + (!total ? `<div class="empty">${tab === 'minhas' && !q ? 'Nenhum hino ou louvor novo ainda.<br>Clique em <b>Novo hino ou louvor</b>: dá para importar um PowerPoint, colar a letra ou montar tela por tela.' : 'Nada encontrado.'}</div>` : '');
 }
 $('#list').addEventListener('click', e => {
   const t = e.target.closest('button,[data-key]'); if (!t) return;
@@ -399,7 +443,7 @@ $('#q').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   if (tab === 'biblia') {
     const r = parseRef($('#q').value); if (!r) return;
-    const c = Math.min(Math.max((r.c || 1) - 1, 0), D.biblia[r.bi].c.length - 1);
+    const c = Math.min(Math.max((r.c || 1) - 1, 0), BIB[r.bi].c.length - 1);
     $('#q').value = '';
     openItem(`b:${r.bi}:${c}:${r.v ? r.v - 1 : 0}`); if (r.v) project(cur, r.v - 1);
   } else {
@@ -443,37 +487,127 @@ function gcImages() {  // apaga do banco as fotos que não são mais usadas
   for (const id of [...IMG.keys()]) if (!used.has(id)) {IMG.delete(id); if (db) db.transaction('img', 'readwrite').objectStore('img').delete(id)}
 }
 
-// ---------- minhas músicas ----------
-let editing = null;
+// ---------- novos hinos e louvores (aba "Novos") ----------
+let editing = null, edMode = 'text', lastTA = null;
 const splitV = txt => txt.replace(/\r/g, '').split(/\n\s*\n/).map(s => s.split('\n').map(l => l.trim()).join('\n').trim()).filter(Boolean);
-function editSong(h, copy) {
+const kindName = k => k === 'louvor' ? 'louvor' : 'hino';
+function editSong(h, copy, kind) {
   editing = copy || !h ? null : h;
-  $('#edTitle').textContent = editing ? 'Editar música' : copy ? 'Copiar para Minhas músicas' : 'Nova música';
+  $('#edTitle').textContent = editing ? 'Editar ' + kindName(h.k) : copy ? 'Copiar para a aba Novos' : 'Novo hino ou louvor';
   $('#edT').value = h?.t || ''; $('#edA').value = h?.a || ''; $('#edV').value = h ? h.v.join('\n\n') : '';
+  $('#edK').value = h?.k || kind || 'hino';
   $('#edDel').hidden = !editing; $('#edSend').hidden = !(C.suggest.whatsapp || C.suggest.email);
-  openM('mEd'); edPreview(); setTimeout(() => $('#edT').focus(), 50);
+  setEdMode('text'); openM('mEd'); edPreview(); setTimeout(() => $('#edT').focus(), 50);
 }
+function setEdMode(m) {
+  edMode = m; $$('#edMode button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  $('#edTextWrap').hidden = m !== 'text'; $('#edPages').hidden = m !== 'pages';
+  if (m === 'pages') renderPages();
+}
+function renderPages(v = splitV($('#edV').value), focus) {
+  if (!v.length) v = [''];
+  $('#edPages').innerHTML = v.map((t, i) => `<div class="edpg" data-p="${i}"><b>${i + 1}</b><textarea rows="5" placeholder="Letra da tela ${i + 1}">${esc(t)}</textarea>
+    <span class="b"><button class="ghost" data-pg="up" title="Subir">${ic('up')}</button><button class="ghost" data-pg="down" title="Descer">${ic('down')}</button><button class="ghost" data-pg="rm" title="Excluir esta tela">${ic('x')}</button></span></div>`).join('')
+    + `<button id="pgAdd">${ic('plus')}Nova tela</button>`;
+  if (focus != null) $$('#edPages textarea')[focus]?.focus();
+}
+const pageVals = () => $$('#edPages textarea').map(t => t.value);
+function pagesToText() {$('#edV').value = pageVals().map(t => t.trim()).filter(Boolean).join('\n\n'); edPreview()}
+$('#edMode').addEventListener('click', e => {const b = e.target.closest('[data-mode]'); if (b) setEdMode(b.dataset.mode)});
+$('#edPages').addEventListener('input', pagesToText);
+$('#edPages').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const v = pageVals();
+  if (b.id === 'pgAdd') {v.push(''); return renderPages(v, v.length - 1)}
+  const i = +b.closest('[data-p]').dataset.p, a = b.dataset.pg;
+  if (a === 'rm') v.splice(i, 1);
+  if (a === 'up' && i > 0) [v[i - 1], v[i]] = [v[i], v[i - 1]];
+  if (a === 'down' && i < v.length - 1) [v[i + 1], v[i]] = [v[i], v[i + 1]];
+  renderPages(v); pagesToText();
+});
+// marcações de apoio: [Homens] entra numa linha própria; [2x] vai para o fim da linha do cursor
+$('#mEd').addEventListener('focusin', e => {if (e.target.matches('textarea')) lastTA = e.target});
+$('#cueBar').addEventListener('mousedown', e => e.preventDefault());
+$('#cueBar').addEventListener('click', e => {
+  const c = e.target.closest('[data-cue]')?.dataset.cue; if (!c) return;
+  const ta = lastTA && lastTA.isConnected && !lastTA.closest('[hidden]') ? lastTA : edMode === 'text' ? $('#edV') : $$('#edPages textarea')[0];
+  const s = ta.selectionStart;
+  if (/^\[\D/.test(c)) ta.setRangeText((s && ta.value[s - 1] !== '\n' ? '\n' : '') + c + '\n', s, ta.selectionEnd, 'end');
+  else {let end = ta.value.indexOf('\n', s); if (end < 0) end = ta.value.length; ta.setRangeText(' ' + c, end, end, 'end')}
+  ta.focus(); ta.dispatchEvent(new Event('input', {bubbles: true}));
+});
 function edPreview() {
   const v = splitV($('#edV').value);
   $('#edCount').textContent = v.length ? `· ${v.length} tela${v.length > 1 ? 's' : ''}` : '';
   paint($('#pvEd'), v.length ? 'slide' : 'wait', v.length && {k: 'song', text: v[0], info: [$('#edT').value, '1/' + v.length], bot: ''});
 }
 $('#edV').addEventListener('input', edPreview); $('#edT').addEventListener('input', edPreview);
+// importar PowerPoint: o .pptx é um zip; os slides são lidos aqui mesmo, sem enviar o arquivo a lugar nenhum
+async function unzip(buf) {
+  const dv = new DataView(buf); let e = buf.byteLength - 22;
+  while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('zip');
+  const files = new Map(); let p = dv.getUint32(e + 16, true);
+  for (let i = dv.getUint16(e + 10, true); i > 0; i--) {
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    files.set(new TextDecoder().decode(new Uint8Array(buf, p + 46, nl)), {m: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true)});
+    p += 46 + nl + xl + cl;
+  }
+  const read = async name => {
+    const f = files.get(name); if (!f) return null;
+    const data = new Uint8Array(buf, f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), f.size);
+    if (f.m === 0) return new TextDecoder().decode(data);
+    return new TextDecoder().decode(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  };
+  return {names: [...files.keys()], read};
+}
+async function readPptx(buf) {
+  const z = await unzip(buf);
+  let order = z.names.filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
+  try {  // ordem real da apresentação
+    const pres = await z.read('ppt/presentation.xml'), rels = await z.read('ppt/_rels/presentation.xml.rels');
+    const map = Object.fromEntries([...rels.matchAll(/<Relationship\b[^>]*>/g)].map(m => [m[0].match(/Id="([^"]+)"/)?.[1], 'ppt/' + (m[0].match(/Target="([^"]+)"/)?.[1] || '').replace(/^\/?(ppt\/)?/, '')]));
+    const ids = [...pres.matchAll(/<p:sldId\b[^>]*r:id="([^"]+)"/g)].map(m => map[m[1]]).filter(n => z.names.includes(n));
+    if (ids.length) order = ids;
+  } catch {}
+  const out = [];
+  for (const n of order) {
+    const doc = new DOMParser().parseFromString(await z.read(n), 'application/xml');
+    const lines = [...doc.getElementsByTagName('a:p')].map(p => [...p.childNodes].map(r => r.nodeName === 'a:br' ? '\n' : r.getElementsByTagName ? [...r.getElementsByTagName('a:t')].map(t => t.textContent).join('') : '').join('').trim())
+      .filter(l => l && !/^[\d*]+\s*\/\s*[\d*]+$|^\d{1,2}$/.test(l));
+    if (lines.length) out.push(lines.join('\n').replace(/[ \t]+/g, ' '));
+  }
+  return out;
+}
+$('#edImp').onclick = async () => {
+  const f = await pickFile('.pptx,.ppsx,.potx,.ppt,.pps'); if (!f) return;
+  if (/\.(ppt|pps)$/i.test(f.name)) return toast('Esse é o formato antigo do PowerPoint. Abra o arquivo no PowerPoint e use “Salvar como” .pptx.');
+  try {
+    const sl = await readPptx(await f.arrayBuffer());
+    if (!sl.length) return toast('Não encontrei texto nesse arquivo.');
+    let title = f.name.replace(/\.\w+$/, '');
+    if (sl.length > 1 && sl[0].split('\n').length <= 3) title = sl.shift().split('\n')[0];  // 1º slide curto = título
+    title = title.replace(/^(hino|louvor)?\s*\d+\s*[–—.-]?\s*/i, '').replace(/[“”"]/g, '').trim() || title;
+    if (!$('#edT').value.trim()) $('#edT').value = title;
+    $('#edV').value = sl.join('\n\n'); setEdMode('pages'); edPreview();
+    toast(`${sl.length} telas importadas. Confira o texto antes de salvar.`);
+  } catch {toast('Não consegui ler esse arquivo.')}
+};
 function saveSong() {
   const t = $('#edT').value.trim(), v = splitV($('#edV').value);
   if (!t || !v.length) {toast('Preencha o título e a letra.'); return null}
   const h = editing || {id: uid('m'), n: 0};
-  Object.assign(h, {t, a: $('#edA').value.trim(), v});
+  Object.assign(h, {t, a: $('#edA').value.trim(), v, k: $('#edK').value});
   if (!editing) mine.push(h);
   mine.sort((a, b) => a.t.localeCompare(b.t, 'pt'));
   store.set('songs', mine); indexSongs(); closeM('mEd');
-  setTab('minhas'); openItem('minhas:' + h.id); toast('Música salva em Minhas músicas');
+  setTab('minhas'); openItem('minhas:' + h.id); toast(`${h.k === 'louvor' ? 'Louvor salvo' : 'Hino salvo'} na aba Novos`);
   return h;
 }
 $('#edSave').onclick = saveSong;
 $('#edSend').onclick = () => {const h = saveSong(); if (h) suggest(h)};
 $('#edDel').onclick = () => {
-  if (!editing || !window.confirm(`Excluir “${editing.t}” das suas músicas?`)) return;
+  if (!editing || !window.confirm(T(`Excluir “${editing.t}” da aba Novos?`))) return;
   mine.splice(mine.indexOf(editing), 1); store.set('songs', mine);
   queue = queue.filter(k => baseKey(k) !== 'minhas:' + editing.id); store.set('queue', queue);
   if (cur?.key === 'minhas:' + editing.id) cur = null;
@@ -527,7 +661,7 @@ $('#dkSave').onclick = () => {
   setTab('conteudos'); openItem('conteudos:' + dk.id); toast('Slides salvos');
 };
 $('#dkDel').onclick = () => {
-  if (!dkOrig || !window.confirm(`Excluir a apresentação “${dkOrig.t}”?`)) return;
+  if (!dkOrig || !window.confirm(T(`Excluir a apresentação “${dkOrig.t}”?`))) return;
   decks.splice(decks.indexOf(dkOrig), 1); store.set('decks', decks);
   queue = queue.filter(k => baseKey(k) !== 'conteudos:' + dkOrig.id); store.set('queue', queue);
   if (cur?.key === 'conteudos:' + dkOrig.id) cur = null;
@@ -540,7 +674,7 @@ function suggest(h) {
   sugg = h; $('#sdSong').value = h.t; $('#sdChurch').value = S.church === DEF.church ? '' : S.church; $('#sdPlace').value = S.place === DEF.place ? '' : S.place; $('#sdWho').value = '';
   $('#sdWa').hidden = !C.suggest.whatsapp; $('#sdMail').hidden = !C.suggest.email; openM('mSend');
 }
-const suggText = () => `Sugestão de música para o Projetor de Reuniões\n\nTítulo: ${sugg.t}${sugg.a ? '\nAutor: ' + sugg.a : ''}\nIgreja: ${$('#sdChurch').value || '-'} (${$('#sdPlace').value || '-'})\nContato: ${$('#sdWho').value || '-'}\n\nLetra:\n\n${sugg.v.join('\n\n')}`;
+const suggText = () => `Sugestão para a lista oficial do Projetor de Reuniões\n\nTipo: ${sugg.k === 'louvor' ? 'Louvor' : 'Hino'}\nTítulo: ${sugg.t}${sugg.a ? '\nAutor: ' + sugg.a : ''}\nIgreja: ${$('#sdChurch').value || '-'} (${$('#sdPlace').value || '-'})\nContato: ${$('#sdWho').value || '-'}\n\nLetra:\n\n${sugg.v.join('\n\n')}`;
 $('#sdWa').onclick = () => {openLink(waLink(suggText())); closeM('mSend')};
 $('#sdMail').onclick = () => {openLink(mailLink('Sugestão de música: ' + sugg.t, suggText())); closeM('mSend')};
 function feedback() {
@@ -562,7 +696,7 @@ function renderReport() {
   const count = f => {const m = new Map(); for (const x of L) {const k = f(x); if (k) m.set(k, (m.get(k) || 0) + 1)} return [...m].sort((a, b) => b[1] - a[1])};
   const songsTop = count(x => /^(hinos|louvores|minhas):/.test(x.k) ? x.k : null);
   const versesTop = count(x => x.k.startsWith('b:') ? x.k : null);
-  const booksTop = count(x => x.k.startsWith('b:') ? D.biblia[+x.k.split(':')[1]]?.n : null);
+  const booksTop = count(x => x.k.startsWith('b:') ? BIB[+x.k.split(':')[1]]?.n : null);
   const decksTop = count(x => x.k.startsWith('conteudos:') ? x.k : null);
   const bars = (rows, name, n = 15) => {
     if (!rows.length) return `<p class="note">Nada registrado neste período.</p>`;
@@ -582,19 +716,39 @@ function openReport() {
 }
 $('#repP').onchange = renderReport; $('#repM').onchange = renderReport;
 $('#bRep').onclick = openReport; $('#bRep2').onclick = openReport;
-$('#repClear').onclick = () => {if (window.confirm('Apagar todos os registros de uso deste computador?')) {log = []; store.set('log', log); renderReport()}};
+$('#repClear').onclick = () => {if (window.confirm(T('Apagar todos os registros de uso deste computador?'))) {log = []; store.set('log', log); renderReport()}};
 
 // ---------- personalizar ----------
+function markSVG() {
+  if (S.appSym === 'logo' && imgURL(S.logo)) return `<img src="${imgURL(S.logo)}" alt="" style="width:100%;height:100%;object-fit:contain">`;
+  const y = SYMBOLS[S.appSym] || SYMBOLS.templo;
+  return `<svg class="temple" viewBox="0 0 ${y[2]} ${y[2]}" style="stroke-width:${(y[2] * 2.4 / 64).toFixed(2)}">${y[1]}</svg>`;
+}
+function setFavicon() {  // ícone da aba do navegador acompanha o símbolo e a cor do painel
+  let href;
+  if (S.appSym === 'logo' && imgURL(S.logo)) href = imgURL(S.logo);
+  else {
+    const y = SYMBOLS[S.appSym] || SYMBOLS.templo, v = y[2], pad = v * .16, k = (v - 2 * pad) / v;
+    href = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${v} ${v}"><rect width="${v}" height="${v}" rx="${v * .22}" fill="${UICOLORS[S.uiColor]?.[1] || '#2a4cb0'}"/><g transform="translate(${pad} ${pad}) scale(${k})" fill="none" stroke="#fff" stroke-width="${v * 3.4 / 64}" stroke-linecap="round" stroke-linejoin="round">${y[1]}</g></svg>`);
+  }
+  const l = document.querySelector('link[rel=icon]'); l.type = href.startsWith('data:image/svg') ? 'image/svg+xml' : 'image/png'; l.href = href;
+}
 function applyUI() {
+  $('.brand .mark').innerHTML = markSVG(); setFavicon();
   const r = document.documentElement; r.dataset.color = S.uiColor; r.dataset.ui = S.uiMode; r.dataset.uifont = S.uiFont;
   $('#brandChurch').textContent = S.church || 'Sua igreja';
   document.querySelector('meta[name=theme-color]').content = S.uiMode === 'light' ? '#f4f6fc' : '#14213f';
 }
 function renderSettings() {
+  $('#bibSel').innerHTML = Object.entries(BV).map(([k, v]) => `<option value="${k}">${v[0]} (${v[1]})</option>`).join('');
+  $('#bibCred').textContent = `Texto: ${BV[S.bible][0]} — ${BV[S.bible][3]}. ARA, NAA, NVI e NIV não estão incluídas porque têm direitos autorais das editoras.`;
   $$('#mSet [data-s]').forEach(el => {const k = el.dataset.s; if (document.activeElement === el) return; el.type === 'checkbox' ? el.checked = !!S[k] : el.value = S[k]});
   $('#dimv').textContent = S.bgDim + '%'; $('#sizev').textContent = S.size + '%'; $('#sizebv').textContent = S.sizeBible + '%'; $('#sizedv').textContent = S.sizeDeck + '%';
+  $('#langs').innerHTML = [['pt', 'Português'], ['en', 'English']].map(([k, n]) => `<button data-lang="${k}" class="${S.lang === k ? 'on' : ''}">${n}</button>`).join('');
   $('#uiModes').innerHTML = [['dark', 'Escuro'], ['light', 'Claro']].map(([k, n]) => `<button data-uimode="${k}" class="${S.uiMode === k ? 'on' : ''}">${n}</button>`).join('');
   $('#uiColors').innerHTML = Object.entries(UICOLORS).map(([k, [n, c]]) => `<button data-uicolor="${k}" class="${S.uiColor === k ? 'on' : ''}" style="background:${c}">${n}</button>`).join('');
+  $('#appSyms').innerHTML = [...Object.entries(SYMBOLS).map(([k, y]) => [k, y[0], y]), ['logo', 'Logotipo', null]].map(([k, n, y]) =>
+    `<button data-appsym="${k}" class="${S.appSym === k ? 'on' : ''}"${k === 'logo' && !imgURL(S.logo) ? ' disabled title="Envie o logotipo em Tela de espera"' : ''}>${y ? `<svg class="i" viewBox="0 0 ${y[2]} ${y[2]}" style="stroke-width:${y[2] / 12}">${y[1]}</svg>` : ''}${n}</button>`).join('');
   $('#uiFonts').innerHTML = Object.entries(UIFONTS).map(([k, n]) => `<button data-uifont="${k}" class="${S.uiFont === k ? 'on' : ''}" style="font-family:${n === 'Source Sans' ? '\'Source Sans 3\'' : n}">${n}</button>`).join('');
   $('#themes').innerHTML = Object.entries(THEMES).map(([k, t]) => `<button data-theme="${k}" class="${S.theme === k ? 'on' : ''}" style="background:${t.bg};color:${t.fg};text-shadow:${t.light ? 'none' : ''}">${t.name}</button>`).join('');
   $('#fonts').innerHTML = Object.entries(FONTS).map(([k, [f, n]]) => `<button data-font="${k}" class="${S.font === k ? 'on' : ''}" style="font-family:'${f}'">${n}</button>`).join('');
@@ -614,14 +768,25 @@ function renderSettings() {
 function applyS() {saveS(); applyUI(); renderSettings(); renderMeetings(); show()}
 $('#mSet').addEventListener('input', e => {
   const el = e.target.closest('[data-s]'); if (!el) return;
+  if (el.dataset.s === 'bible') return useBible(el.value);
   S[el.dataset.s] = el.type === 'checkbox' ? el.checked : el.type === 'range' || el.dataset.s === 'weight' ? +el.value : el.value; applyS();
+  if (el.dataset.s === 'showVer') useBible(S.bible);  // a referência é montada quando o capítulo abre
 });
+$('#count').addEventListener('change', e => {if (e.target.id === 'bibVer') useBible(e.target.value)});
 $('#mSet').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.sec) {$$('#setnav button').forEach(x => x.classList.toggle('on', x === b)); $$('.setpane section').forEach(s => s.classList.toggle('on', s.dataset.sec === b.dataset.sec))}
   if (b.dataset.uimode) {S.uiMode = b.dataset.uimode; applyS()}
+  if (b.dataset.lang && b.dataset.lang !== S.lang) {  // troca o idioma: textos padrão que ninguém mudou acompanham, e a página recarrega
+    const to = b.dataset.lang, D0 = LANGDEF[S.lang], D1 = LANGDEF[to];
+    for (const k of ['waitText', 'waitRef', 'meetings']) if (S[k] === D0[k]) S[k] = D1[k];
+    const i = D0.meetings.split('\n').indexOf(S.meeting); if (i > -1) S.meeting = D1.meetings.split('\n')[i];
+    if (BV[S.bible][2] !== to) S.bible = to === 'en' ? 'kjv' : 'blivre';
+    S.lang = to; saveS(); location.reload();
+  }
   if (b.dataset.uicolor) {S.uiColor = b.dataset.uicolor; applyS()}
   if (b.dataset.uifont) {S.uiFont = b.dataset.uifont; applyS()}
+  if (b.dataset.appsym) {S.appSym = b.dataset.appsym; applyS(); if (!cur) renderWork()}
   if (b.dataset.theme) {S.theme = b.dataset.theme; applyS()}
   if (b.dataset.font) {S.font = b.dataset.font; applyS(); document.fonts?.ready.then(() => applyS())}
   if (b.dataset.sym) {S.symbol = b.dataset.sym; applyS()}
@@ -669,7 +834,7 @@ $('#bImport').onclick = async () => {
     applyS(); renderList(); toast('Arquivo importado');
   } catch {toast('Esse arquivo não é uma cópia do Projetor de Reuniões.')}
 };
-$('#bReset').onclick = () => {if (window.confirm('Voltar a aparência ao padrão? Suas músicas, slides e a ordem da reunião ficam.')) {S = {...DEF, church: S.church, place: S.place, meetings: S.meetings, meeting: S.meeting}; applyS(); gcImages()}};
+$('#bReset').onclick = () => {if (window.confirm(T('Voltar a aparência ao padrão? Suas músicas, slides e a ordem da reunião ficam.'))) {S = {...DEF, church: S.church, place: S.place, meetings: S.meetings, meeting: S.meeting}; applyS(); gcImages()}};
 $('#bSet').onclick = () => {openM('mSet'); renderSettings()};
 
 // ---------- projeção ----------
@@ -738,6 +903,8 @@ if (!IS_APP) {
 if (IS_APP && window.desktop.onTelao) window.desktop.onTelao(openTelao);
 
 if (!D.hinos.length) toast('Arquivo data.js não encontrado.');
+if (S.bible !== 'blivre') await useBible(S.bible);
 applyUI(); renderMeetings(); setTab('hinos'); renderWork(); show();
+I18N.start();
 document.fonts?.ready.then(() => show());
 })();

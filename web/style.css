@@ -93,9 +93,10 @@ kbd{font:700 11px var(--ui);border:1px solid var(--line2);border-radius:5px;padd
 .sec{font-size:11px;color:var(--dim);margin:14px 8px 8px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;padding:0 4px}
 .grid button{min-height:38px;padding:0;font-size:13px}
-.books{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:5px;padding:0 4px}
-.books button{min-height:40px;padding:4px 8px;font-size:12px;font-weight:600;justify-content:flex-start;white-space:normal;text-align:left;line-height:1.2}
-.books button b{font-size:10px;color:var(--dim);font-weight:800;margin-left:auto;padding-left:4px}
+.books{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:0 4px}
+.books button{min-height:36px;padding:0 10px;font-size:12.5px;font-weight:600;justify-content:flex-start;text-align:left;min-width:0}
+.books button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#count select{width:100%;min-height:32px;font-size:12px;font-weight:600}
 .bookhead{display:flex;align-items:center;gap:8px;margin:10px 4px;font-size:15px;font-weight:800}
 .empty{padding:30px 18px;text-align:center;color:var(--mute)}
 
@@ -246,3 +247,15 @@ kbd{font:700 11px var(--ui);border:1px solid var(--line2);border-radius:5px;padd
 #galCred{margin:6px 0 0;padding-left:18px;font-size:12px;line-height:1.5}
 #galCred a{color:inherit}
 #galTo{margin:0;flex:1;min-width:320px}
+
+.edhow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.edhow .seg{margin:0;grid-template-columns:repeat(2,1fr);flex:1;min-width:220px}
+.row2{display:grid;grid-template-columns:1fr 130px;gap:10px}
+.cuebar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--dim);font-weight:700}
+.cuebar button{min-height:28px;padding:0 10px;font-size:12px}
+#edPages{display:grid;gap:8px;max-height:52vh;overflow:auto;padding-right:2px}
+.edpg{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:start}
+.edpg>b{font-size:12px;color:var(--dim);padding-top:10px;text-align:right}
+.edpg textarea{min-height:110px}
+.edpg .b{display:grid;gap:4px}
+.edpg .b button{min-height:30px;width:30px;padding:0}
