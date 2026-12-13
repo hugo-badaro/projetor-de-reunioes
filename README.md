@@ -2,8 +2,8 @@
 
 Projeta hinos, louvores e a Bíblia no telão da igreja. Gratuito, funciona sem internet.
 
-**Usar online:** https://hugo-badaro.github.io/projetor-do-culto/
-**Baixar o aplicativo:** [Windows](https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-do-Culto-Windows.exe) · [Mac](https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-do-Culto-Mac.dmg)
+**Usar online:** https://hugo-badaro.github.io/projetor-de-reunioes/
+**Baixar o aplicativo:** [Windows](https://github.com/hugo-badaro/projetor-de-reunioes/releases/latest/download/Projetor-de-Reunioes-Windows.exe) · [Mac](https://github.com/hugo-badaro/projetor-de-reunioes/releases/latest/download/Projetor-de-Reunioes-Mac.dmg)
 
 - 686 hinos do hinário *Hinos e Cânticos*, 33 louvores e a Bíblia completa (Bíblia Livre).
 - Prévia separada do que está no ar: prepare o próximo hino enquanto o atual segue no telão.

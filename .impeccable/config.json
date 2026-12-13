@@ -17,6 +17,12 @@
         ],
         "createdAt": "2026-12-12T18:06:19.018Z",
         "reason": "Claude decided: dot marks genuinely live on-air projection state"
+      },
+      {
+        "rule": "overused-font",
+        "value": "montserrat",
+        "createdAt": "2026-12-13T02:36:14.971Z",
+        "reason": "Claude decided: Montserrat is one of five user-selectable projection fonts, chosen for distance legibility"
       }
     ]
   }

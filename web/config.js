@@ -7,7 +7,7 @@ window.CONFIG = {
     email: 'hbueno150@gmail.com'
   },
   downloads: {
-    win: 'https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-de-Reunioes-Windows.exe',
-    mac: 'https://github.com/hugo-badaro/projetor-do-culto/releases/latest/download/Projetor-de-Reunioes-Mac.dmg'
+    win: 'https://github.com/hugo-badaro/projetor-de-reunioes/releases/latest/download/Projetor-de-Reunioes-Windows.exe',
+    mac: 'https://github.com/hugo-badaro/projetor-de-reunioes/releases/latest/download/Projetor-de-Reunioes-Mac.dmg'
   }
 };
