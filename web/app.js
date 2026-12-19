@@ -127,7 +127,7 @@ let log = store.get('log', []);
 let tab = 'hinos', cur = null, live = null, mode = 'wait', bookSel = null, popup = null;
 
 function songItem(kind, h) {
-  const label = kind === 'hinos' ? 'Hino ' + h.n : kind === 'louvores' ? 'Louvor' : h.k === 'louvor' ? 'Novo louvor' : 'Novo hino';
+  const label = kind === 'hinos' ? 'Hino ' + h.n : kind === 'louvores' ? 'Louvor ' + h.n : h.k === 'louvor' ? 'Novo louvor' : 'Novo hino';
   const refrain = t => {const ls = t.split('\n').filter(l => l.trim() && !/^\s*\[[^\]]+\]\s*$/.test(l)); return ls.length > 0 && ls.every(l => /^_[^_]+_(\s*\[\dx\])?$/.test(l.trim()))};
   return {key: kind + ':' + h.id, kind, title: h.t, label, sub: h.a, ini: h.ini, ref: h.ref, nota: h.nota, song: h,
     slides: h.v.map((t, i) => ({k: 'song', text: t, sn: h.sn?.[i] || '', refrain: refrain(t), info: [kind === 'hinos' ? h.n + ' · ' + h.t : h.t, (i + 1) + '/' + h.v.length], bot: ''}))};
@@ -436,16 +436,16 @@ function renderList() {
     return;
   }
   const n = norm(q), all = songs[tab];
-  let res = !q ? all : /^\d+$/.test(q) && tab === 'hinos' ? all.filter(h => String(h.n).startsWith(q)).sort((a, b) => (b.n == q) - (a.n == q))
+  let res = !q ? all : /^\d+$/.test(q) && (tab === 'hinos' || tab === 'louvores') ? all.filter(h => String(h.n).startsWith(q)).sort((a, b) => (b.n == q) - (a.n == q))
     : all.filter(h => n.split(' ').every(w => h.hay.includes(w)));
-  const total = res.length; res = res.slice(0, 300);
+  const total = res.length;
   $('#count').textContent = q ? `${total} encontrado${total === 1 ? '' : 's'}` : `${total} ${tab === 'hinos' ? 'hinos' : tab === 'louvores' ? 'louvores' : 'novos'}`;
   L.innerHTML = res.map(h => {
     const key = tab + ':' + h.id, inQ = queue.some(k => baseKey(k) === key);
-    return `<div class="row${cur?.key === key ? ' cur' : ''}" data-key="${esc(key)}" tabindex="0"><span class="n">${tab === 'hinos' ? h.n : '♪'}</span>
+    return `<div class="row${cur?.key === key ? ' cur' : ''}" data-key="${esc(key)}" tabindex="0"><span class="n">${tab === 'hinos' || tab === 'louvores' ? h.n : '♪'}</span>
       <span><span class="t">${esc(h.t)}</span><span class="s">${esc(plainSong(h.v[0]).trim().split('\n')[0])}</span></span>
       <button class="add${inQ ? ' in' : ''}" data-q="${esc(key)}" title="${inQ ? 'Tirar da' : 'Pôr na'} ordem da reunião">${ic(inQ ? 'check' : 'plus')}</button></div>`;
-  }).join('') + (total > 300 ? `<p class="hint" style="padding:8px">Mostrando 300. Refine a busca.</p>` : '')
+  }).join('')
     + (!total ? `<div class="empty">${tab === 'minhas' && !q ? 'Nenhum hino ou louvor novo ainda.<br>Clique em <b>Novo hino ou louvor</b>: dá para importar um PowerPoint, colar a letra ou montar tela por tela.' : 'Nada encontrado.'}</div>` : '');
 }
 $('#list').addEventListener('click', e => {
