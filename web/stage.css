@@ -46,7 +46,13 @@
 @media(prefers-reduced-motion:reduce){.s-main,.s-wait,.s-deck{animation:none}}
 
 /* informações de apoio e falas de Jesus */
-.s-text .cue{display:inline-block;font-size:.46em;font-weight:800;letter-spacing:.06em;line-height:1;padding:.32em .6em;border-radius:99em;vertical-align:.35em;background:color-mix(in srgb,var(--a) 22%,transparent);color:var(--a);text-transform:none;text-shadow:none}
-.s-text .cue-l{display:inline-block;font-size:.44em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;line-height:1;padding:.4em .9em;margin-bottom:.25em;border-radius:99em;border:.08em solid color-mix(in srgb,var(--a) 70%,transparent);color:var(--a);text-shadow:none}
+.s-text i{font-style:italic}
+.s-text b{font-weight:800}
+.s-text .cue-l,.s-text .cue{--c:#475569;background:var(--c);color:#fff;text-shadow:none;font-style:normal;font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:.1em}
+.s-text .cue-l{display:inline-block;font-size:.4em;padding:.5em 1.1em;margin-bottom:.45em;border-radius:.45em;box-shadow:0 .12em .5em rgba(0,0,0,.35)}
+.s-text .cue{display:inline-block;font-size:.34em;padding:.4em .8em;border-radius:.4em;vertical-align:.5em;margin-left:.3em}
+.s-text .rep{display:inline-block;font-size:.38em;font-weight:700;font-style:normal;letter-spacing:.05em;line-height:1;padding:.4em .9em;margin-left:.6em;border-radius:99em;vertical-align:.4em;color:var(--fg);border:.07em solid color-mix(in srgb,var(--fg) 55%,transparent);background:color-mix(in srgb,var(--fg) 10%,transparent);text-shadow:none}
+.s-text .rep.blk{display:block;width:fit-content;margin:.45em 0 0 auto}
+.t-h{--c:#1d4ed8!important}.t-m{--c:#be185d!important}.t-t{--c:#047857!important}.t-r{--c:#6d28d9!important}.t-a{--c:#475569!important}.t-s{--c:#b45309!important}
 .s-text .echo{opacity:.72;font-style:italic}
 .s-text .wj{color:var(--a)}

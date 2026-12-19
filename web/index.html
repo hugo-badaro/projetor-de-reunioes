@@ -13,6 +13,7 @@
 <script>try{const s=JSON.parse(localStorage.getItem('pc.settings')||'{}');document.documentElement.dataset.color=s.uiColor||'azul';document.documentElement.dataset.ui=s.uiMode||'dark';document.documentElement.dataset.uifont=s.uiFont||'manrope'}catch{}</script>
 </head>
 <body>
+<div class="updbar" id="upd" role="status" hidden><div class="ut"><b id="updTxt"></b><div class="updprog" id="updProg" hidden><i></i></div></div><button id="updAct" class="pri"></button><button id="updNo" class="ghost">Depois</button></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <symbol id="i-temple" viewBox="0 0 64 64"><path d="M4 13h56v8H4z"/><path d="M11 21v33h42V21"/><path d="M15 34h9v9h-9zM19.5 34v9M15 38.5h9M40 33h9v9h-9zM44.5 33v9M40 37.5h9"/><path d="M27 31h10v23H27zM32 31v23M30.5 42v2M33.5 42v2"/><path d="M14 49h10M15 49v5M23 49v5M40 49h10M41 49v5M49 49v5M3 54h58"/></symbol>
  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
@@ -49,8 +50,8 @@
   <button id="bDown" class="ghost" hidden><svg class="i"><use href="#i-download"/></svg>Baixar app</button>
   <button id="bHelp" class="ghost icon" title="Ajuda e atalhos (?)"><svg class="i"><use href="#i-help"/></svg></button>
   <button id="bSet" title="Personalizar igreja, aparência e telão"><svg class="i"><use href="#i-gear"/></svg>Personalizar</button>
-  <button id="bWin" title="Abre a janela do telão (tecla T)"><svg class="i"><use href="#i-monitor"/></svg>Abrir telão</button>
-  <button id="bFull" class="pri" title="Projeta nesta tela (tecla F)"><svg class="i"><use href="#i-max"/></svg>Tela cheia</button>
+  <button id="bWin" title="Abre o telão no projetor, em tela cheia (tecla T)"><svg class="i"><use href="#i-monitor"/></svg>Abrir telão</button>
+  <button id="bFull" class="pri" title="Usa esta mesma tela como telão (tecla F)"><svg class="i"><use href="#i-max"/></svg>Projetar aqui</button>
  </header>
 
  <div class="main">
@@ -105,6 +106,13 @@
      <label>Cidade / localidade<input data-s="place" maxlength="80"></label>
      <p class="note">Aparecem no alto do painel e na tela de espera.</p>
     </fieldset>
+    <fieldset class="fs" id="fsTelaoApp" hidden><legend>Telão e projetor</legend>
+     <label>Tela do telão<select id="telaoDisp" data-s="telaoDisp"></select></label>
+     <p class="note">Automática: ao clicar em Abrir telão, ele vai sozinho, em tela cheia, para a segunda tela (o projetor). Se só houver uma tela, abre numa janela; aperte F no telão para a tela cheia. No menu Telão: trocar de tela, tela cheia e fechar.</p>
+    </fieldset>
+    <fieldset class="fs" id="fsTelaoWeb"><legend>Telão e projetor</legend>
+     <p class="note">No Chrome ou Edge, ao abrir o telão o navegador pede permissão para gerenciar janelas: permita, e ele vai sozinho para a segunda tela. Clique uma vez no telão (ou aperte F) para a tela cheia. No aplicativo para computador, tudo isso é automático.</p>
+    </fieldset>
     <fieldset class="fs"><legend>Tipos de reunião</legend>
      <label>Um por linha<textarea data-s="meetings" rows="7"></textarea></label>
      <p class="note">Aparecem na lista “Ordem da reunião” e nos relatórios.</p>
@@ -150,10 +158,19 @@
      <label class="chk"><input type="checkbox" data-s="wj">Destacar as palavras de Jesus <small class="note">(na BPM e na King James, que marcam essas falas)</small></label>
      <label class="chk"><input type="checkbox" data-s="showVer">Mostrar a sigla da versão junto da referência (ex.: João 3:16 · KJV)</label>
      <p class="note" id="bibCred"></p>
+     <details class="ib"><summary>Adicionar a minha Bíblia (arquivo)</summary>
+      <p class="note">Para versões com direitos autorais (ARA, NAA, NVI, NIV…), adicione o arquivo da versão que a sua igreja tem o direito de usar. Ele fica só neste computador e não é enviado a ninguém. Formato: .json com os 66 livros, cada um com seus capítulos e versículos.</p>
+      <div class="ibform"><label>Nome da versão<input id="ibName" maxlength="60" placeholder="Almeida Revista e Atualizada"></label><label>Sigla<input id="ibAbbr" maxlength="8" placeholder="ARA"></label><label>Idioma<select id="ibLang"><option value="pt">Português</option><option value="en">English</option></select></label></div>
+      <button id="ibPick"><svg class="i"><use href="#i-upload"/></svg>Escolher o arquivo…</button><input type="file" id="ibFile" accept=".json,application/json" hidden>
+      <div id="ibList"></div>
+     </details>
     </fieldset>
     <fieldset class="fs"><legend>Informações de apoio nos hinos</legend>
-     <label class="chk"><input type="checkbox" data-s="cues">Mostrar no telão quem canta cada parte e as repetições</label>
-     <p class="note">Aparecem só nos hinos e louvores que têm essas marcações: [Homens], [Mulheres] e [Todos] numa linha, [2x] para repetir e (texto) para o eco ou resposta. Desligando, o telão mostra só a letra.</p>
+     <label class="chk"><input type="checkbox" data-s="cues">Mostrar quem canta e as repetições</label>
+     <label class="chk"><input type="checkbox" data-s="ital">Refrões e destaques em itálico <small class="note">(como no hinário impresso)</small></label>
+     <label class="chk"><input type="checkbox" data-s="stanza">Mostrar o número da estrofe embaixo <small class="note">(ex.: Estrofe 2)</small></label>
+     <div class="legend" aria-label="Como as informações aparecem no telão"><span class="lg t-h">Homens</span><span class="lg t-m">Mulheres</span><span class="lg t-t">Todos</span><span class="lg t-r">Refrão</span><span class="lg rp">bis</span><span class="lg rp">3 vezes</span></div>
+     <p class="note">Assim aparecem no telão, só nos hinos e louvores que têm essas informações. Desligando, o telão mostra apenas a letra.</p>
     </fieldset>
    </section>
    <section data-sec="espera">
@@ -198,15 +215,17 @@
    <div class="edhow"><button id="edImp"><svg class="i"><use href="#i-upload"/></svg>Importar PowerPoint</button><div class="seg" id="edMode"><button data-mode="text" class="on">Colar a letra</button><button data-mode="pages">Tela por tela</button></div></div>
    <div class="row2"><label>Título<input id="edT" maxlength="100" placeholder="Ex.: Grandioso és tu"></label>
     <label>Tipo<select id="edK"><option value="hino">Hino</option><option value="louvor">Louvor</option></select></label></div>
-   <label>Autor ou observação (opcional)<input id="edA" maxlength="100"></label>
-   <div class="cuebar" id="cueBar" title="Marcações de apoio: clique para inserir onde está o cursor"><span>Apoio:</span><button data-cue="[Homens]">Homens</button><button data-cue="[Mulheres]">Mulheres</button><button data-cue="[Todos]">Todos</button><button data-cue="[2x]">2×</button><button data-cue="[3x]">3×</button></div>
+   <label>Autor (opcional)<input id="edA" maxlength="100"></label>
+   <label>Observação para quem opera (opcional; não aparece no telão)<input id="edN" maxlength="160" placeholder="Ex.: Com a primeira música, repetir o estribilho."></label>
+   <div class="cuebar" id="cueBar" title="Clique para inserir onde está o cursor"><span>Quem canta:</span><button data-cue="[Homens]" class="t-h">Homens</button><button data-cue="[Mulheres]" class="t-m">Mulheres</button><button data-cue="[Todos]" class="t-t">Todos</button><button data-cue="[Refrão]" class="t-r">Refrão</button>
+    <span>Repetir:</span><button data-cue="[2x]">bis</button><button data-cue="[3x]">3 vezes</button><span>Estilo:</span><button data-wrap="_" title="Itálico: selecione o trecho"><i>Itálico</i></button><button data-wrap="**" title="Negrito: selecione o trecho"><b>Negrito</b></button></div>
    <label id="edTextWrap">Letra <span class="ed-count" id="edCount"></span><textarea id="edV" rows="14" placeholder="Cole ou digite a letra.&#10;&#10;Deixe uma linha em branco entre as estrofes:&#10;cada estrofe vira uma tela no telão."></textarea></label>
    <div id="edPages" hidden></div>
   </div>
   <div style="display:grid;gap:10px;align-content:start">
    <label>Como fica a 1ª tela</label><div class="screen" id="pvEd"></div>
    <p class="note">Dica: estrofes de até 6 linhas ficam com letra bem grande. Para repetir o coro, cole-o de novo onde ele é cantado.</p>
-   <p class="note"><b>Apoio:</b> [Homens], [Mulheres] ou [Todos] numa linha sozinha mostram quem canta o trecho; [2x] no fim da linha indica repetição; (texto) entre parênteses aparece como eco ou resposta.</p>
+   <p class="note"><b>Apoio:</b> os botões inserem as marcações onde está o cursor. Homens, Mulheres, Todos e Refrão ficam numa linha só deles, antes do trecho. “bis” e “3 vezes” vão no fim da linha que se repete; sozinhos numa linha, repetem o trecho todo. Itálico e Negrito envolvem o texto selecionado. Texto entre parênteses aparece como eco ou resposta.</p>
    <p class="note"><b>Salvar</b> guarda a música na aba Novos, só neste computador. <b>Enviar para a lista oficial</b> manda a letra para a equipe do Auditório revisar: aprovada, ela sai da aba Novos e entra em Hinário ou Louvores para todas as igrejas na próxima versão do app.</p>
   </div>
  </div></div>
@@ -285,7 +304,7 @@
  <header><h2>Como usar</h2><button class="ghost icon" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
  <div class="body">
   <div class="steps" style="margin:0">
-   <div><b>1</b><p>Ligue o projetor como <b>segunda tela (estender)</b> e clique em <b>Abrir telão</b>.<br><small>No aplicativo, o telão abre sozinho em tela cheia no projetor. No navegador, arraste a janela até o projetor e dê dois cliques nela.</small></p></div>
+   <div><b>1</b><p>Ligue o projetor como <b>segunda tela (estender)</b> e clique em <b>Abrir telão</b>.<br><small>No aplicativo, o telão abre sozinho em tela cheia no projetor. No navegador (Chrome ou Edge), permita “gerenciar janelas” e ele vai para a segunda tela; clique nele (ou aperte F) para a tela cheia.</small></p></div>
    <div><b>2</b><p>Monte a <b>ordem da reunião</b> com o botão <b>+</b> ao lado de cada hino, passagem ou slide.</p></div>
    <div><b>3</b><p>Clique numa tela para mandá-la ao telão e avance com <kbd>→</kbd> ou com o passador de slides.<br><small>Enquanto isso, pode procurar o próximo item: o telão não muda até você mandar.</small></p></div>
   </div>
@@ -299,7 +318,7 @@
   </div>
   <div class="chips"><button id="bFb"><svg class="i"><use href="#i-chat"/></svg>Pedir ajuste ou melhoria</button><button id="bRep2"><svg class="i"><use href="#i-chart"/></svg>Relatórios de uso</button></div>
   <div class="credit"><p>Criado pelo <b>Auditório Evangélico de Manaus</b>.</p><p>Toda honra e toda glória sejam dadas ao nosso Senhor Jesus!</p></div>
-  <p class="note"><span>Bíblias: Bíblia Livre (© 2018 Diego Santos, Mario Sérgio e Marco Teles, CC BY 3.0 BR); Nova Bíblia Viva (© Biblica, CC BY-SA 4.0); Bíblia Portuguesa Mundial, King James e Berean Standard Bible (domínio público). Hinário: Hinos e Cânticos.</span> <span id="ver"></span></p>
+  <p class="note"><span>Bíblias: Bíblia Livre (© 2018 Diego Santos, Mario Sérgio e Marco Teles, CC BY 3.0 BR); Nova Bíblia Viva (© Biblica, CC BY-SA 4.0); Almeida Revista e Corrigida (1911), Bíblia Portuguesa Mundial, King James e Berean Standard Bible (domínio público). Hinário: Hinos e Cânticos.</span> <span id="ver"></span> <button id="bUpd" class="ghost">Procurar atualização</button></p>
  </div>
 </div></div>
 

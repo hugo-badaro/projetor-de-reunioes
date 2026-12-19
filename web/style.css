@@ -259,3 +259,31 @@ kbd{font:700 11px var(--ui);border:1px solid var(--line2);border-radius:5px;padd
 .edpg textarea{min-height:110px}
 .edpg .b{display:grid;gap:4px}
 .edpg .b button{min-height:30px;width:30px;padding:0}
+
+/* hinos: estrofe, refrão, iniciais, observação, legenda das etiquetas */
+.card .sn{position:absolute;top:6px;left:32px;font:800 10px var(--ui);padding:1px 7px;border-radius:6px;background:#ffffff2a;color:#fff}
+.card .sn.r{background:#6d28d9}
+.whead .a.ref{color:var(--acc2);font-weight:700}
+.whead .ini{font:700 11px ui-monospace,Menlo,Consolas,monospace;padding:1px 7px;border-radius:6px;border:1px solid var(--line2);color:var(--mute);margin-left:4px}
+.nota{margin-top:8px;padding:8px 12px;border-left:3px solid var(--acc);background:var(--panel2);border-radius:0 8px 8px 0;font-size:13px;color:var(--ink);font-weight:500}
+.legend{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lg{font:800 11px var(--ui);letter-spacing:.1em;text-transform:uppercase;padding:5px 11px;border-radius:7px;color:#fff;background:#475569}
+.lg.t-h,.cuebar .t-h{background:#1d4ed8}.lg.t-m,.cuebar .t-m{background:#be185d}.lg.t-t,.cuebar .t-t{background:#047857}.lg.t-r,.cuebar .t-r{background:#6d28d9}
+.lg.rp{background:transparent;color:var(--ink);border:1.5px solid var(--line2);text-transform:none;letter-spacing:.04em;border-radius:99px}
+.cuebar .t-h,.cuebar .t-m,.cuebar .t-t,.cuebar .t-r{color:#fff;border-color:transparent}
+.cuebar>span{margin-left:6px}.cuebar>span:first-child{margin-left:0}
+
+/* aviso de atualização */
+.updbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 18px;border-radius:14px;background:var(--panel2);border:1px solid var(--accline);box-shadow:var(--shadow);max-width:min(92vw,640px);font-weight:600}
+.updbar[hidden]{display:none}
+.updbar .ut{flex:1;min-width:0;display:grid;gap:6px}
+.updprog{height:6px;border-radius:99px;background:var(--line2);overflow:hidden}.updprog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.updbar button{min-height:34px;white-space:nowrap}
+kbd{font:700 11px var(--ui);padding:1px 6px;border-radius:5px;border:1px solid var(--line2);background:var(--panel2)}
+#ver+button{min-height:24px;padding:0 8px;font-size:11px;margin-left:6px}
+
+.ib{border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:grid;gap:8px}
+.ib summary{cursor:pointer;font-weight:700;font-size:13px}
+.ibform{display:grid;grid-template-columns:1fr 90px 120px;gap:8px}
+.ibrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.ibrow button{min-height:28px}

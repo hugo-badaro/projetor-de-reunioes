@@ -1,7 +1,7 @@
 {
   "name": "projetor-do-culto",
   "productName": "Projetor de Reuniões",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Projeção de hinos, louvores, Bíblia e slides no telão da igreja. Criado pelo Auditório Evangélico de Manaus.",
   "author": "Auditório Evangélico de Manaus",
   "license": "UNLICENSED",
@@ -18,11 +18,46 @@
     "appId": "br.org.auditorioevangelico.projetor",
     "productName": "Projetor de Reuniões",
     "copyright": "Auditório Evangélico de Manaus",
-    "directories": {"buildResources": "build", "output": "dist"},
-    "files": ["electron/**", "web/**", "package.json"],
-    "win": {"target": "nsis", "icon": "build/icon.ico", "artifactName": "Projetor-de-Reunioes-Windows.${ext}"},
-    "nsis": {"oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "shortcutName": "Projetor de Reuniões"},
-    "mac": {"target": {"target": "dmg", "arch": ["universal"]}, "icon": "build/icon.png", "category": "public.app-category.productivity", "artifactName": "Projetor-de-Reunioes-Mac.${ext}", "identity": null},
-    "publish": {"provider": "github", "owner": "hugo-badaro", "repo": "projetor-de-reunioes", "releaseType": "release"}
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "web/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "artifactName": "Projetor-de-Reunioes-Windows.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Projetor de Reuniões"
+    },
+    "mac": {
+      "target": {
+        "target": "dmg",
+        "arch": [
+          "universal"
+        ]
+      },
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "artifactName": "Projetor-de-Reunioes-Mac.${ext}",
+      "identity": null
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "hugo-badaro",
+      "repo": "projetor-de-reunioes",
+      "releaseType": "release"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

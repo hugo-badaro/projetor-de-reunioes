@@ -20,7 +20,7 @@ const store = {
 // ---------- fotos: guardadas no IndexedDB (cabe muito mais que o localStorage) ----------
 const IMG = new Map();
 const dbp = new Promise(res => {
-  try {const r = indexedDB.open('projetor', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => res(null)} catch {res(null)}
+  try {const r = indexedDB.open('projetor', 2); r.onupgradeneeded = () => {for (const n of ['img', 'bib']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n)}; r.onsuccess = () => res(r.result); r.onerror = () => res(null)} catch {res(null)}
 });
 const db = await dbp;
 if (db) await new Promise(res => {
@@ -28,6 +28,13 @@ if (db) await new Promise(res => {
   c.onsuccess = () => {const x = c.result; if (x) {IMG.set(x.key, x.value); x.continue()} else res()};
   c.onerror = res;
 });
+const UB = [];  // Bíblias que o usuário adicionou por arquivo
+if (db?.objectStoreNames.contains('bib')) await new Promise(res => {
+  const c = db.transaction('bib').objectStore('bib').openCursor();
+  c.onsuccess = () => {const x = c.result; if (x) {UB.push(x.value); x.continue()} else res()};
+  c.onerror = res;
+});
+const bibTx = (mode, fn) => new Promise(res => {if (!db?.objectStoreNames.contains('bib')) return res(false); const t = db.transaction('bib', mode); fn(t.objectStore('bib')); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false)});
 function imgPut(data, id = uid('i')) {
   IMG.set(id, data);
   if (db) db.transaction('img', 'readwrite').objectStore('img').put(data, id);
@@ -67,7 +74,7 @@ const DEF = {
   uiMode: 'dark', uiColor: 'azul', uiFont: 'manrope',
   theme: 'azul', img: {}, logo: '', bgDim: 45,
   font: 'montserrat', weight: 650, size: 100, sizeBible: 100, sizeDeck: 100, upper: false, showInfo: true,
-  bible: 'blivre', wj: true, showVer: false, cues: true, appSym: 'templo', lang: 'pt',
+  bible: 'blivre', wj: true, showVer: false, cues: true, ital: true, stanza: true, telaoDisp: 'auto', appSym: 'templo', lang: 'pt',
   waitTitle: '', waitText: 'Vinde a mim, todos os que estais cansados e sobrecarregados, e eu vos aliviarei.', waitRef: 'Mateus 11:28', symbol: 'templo', showMeeting: true
 };
 const LANGDEF = {pt: {waitText: DEF.waitText, waitRef: DEF.waitRef, meetings: DEF.meetings},
@@ -90,9 +97,11 @@ const ABBR = 'Gn Êx Lv Nm Dt Js Jz Rt 1Sm 2Sm 1Rs 2Rs 1Cr 2Cr Ed Ne Et Jó Sl P
 const ABBR_EN = 'Gen Exod Lev Num Deut Josh Judg Ruth 1Sam 2Sam 1Kgs 2Kgs 1Chr 2Chr Ezra Neh Esth Job Ps Prov Eccl Song Isa Jer Lam Ezek Dan Hos Joel Amos Obad Jonah Mic Nah Hab Zeph Hag Zech Mal Matt Mark Luke John Acts Rom 1Cor 2Cor Gal Eph Phil Col 1Thess 2Thess 1Tim 2Tim Titus Phlm Heb Jas 1Pet 2Pet 1John 2John 3John Jude Rev'.split(' ');
 // versões da Bíblia: só traduções de domínio público ou licença livre (as outras exigem licença da editora)
 const BV = {blivre: ['Bíblia Livre', 'BLIVRE', 'pt', 'CC BY 3.0 BR'], bpm: ['Bíblia Portuguesa Mundial', 'BPM', 'pt', 'Domínio público'], onbv: ['Nova Bíblia Viva', 'NBV', 'pt', 'Biblica, CC BY-SA 4.0'],
+  arc: ['Almeida Revista e Corrigida (1911)', 'ARC 1911', 'pt', 'Domínio público; ortografia original de 1911'],
   kjv: ['King James Version', 'KJV', 'en', 'Domínio público'], bsb: ['Berean Standard Bible', 'BSB', 'en', 'Domínio público']};
 const BIBLIAS = window.BIBLIAS = window.BIBLIAS || {};
 BIBLIAS.blivre = D.biblia;
+for (const r of UB) {BV[r.id] = [r.name, r.abbr, r.lang, 'Adicionada por você']; BIBLIAS[r.id] = r.books}
 let BIB = D.biblia;
 const prepBible = (books, lang) => books.forEach((b, i) => {b.ab = (lang === 'en' ? ABBR_EN : ABBR)[i]; b.key = norm(b.n.replace(/\s+/g, ''))});
 prepBible(BIB, 'pt');
@@ -108,7 +117,8 @@ async function useBible(id) {
 const loadScript = src => new Promise((ok, no) => {const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e)});
 let mine = store.get('songs', []), decks = store.get('decks', []);
 const songs = {hinos: D.hinos, louvores: D.louvores, minhas: mine};
-const indexSongs = () => {for (const k in songs) for (const h of songs[k]) h.hay = norm(h.n + ' ' + h.t + ' ' + h.v.join(' '))};
+const plainSong = t => String(t).replace(/\*\*/g, '').replace(/_([^_\n]+)_/g, '$1').replace(/\[[^\]\n]*\]/g, ' ');
+const indexSongs = () => {for (const k in songs) for (const h of songs[k]) h.hay = norm(h.n + ' ' + h.t + ' ' + (h.ref || '') + ' ' + h.v.map(plainSong).join(' '))};
 indexSongs();
 let queue = store.get('queue', []);
 let log = store.get('log', []);
@@ -118,8 +128,9 @@ let tab = 'hinos', cur = null, live = null, mode = 'wait', bookSel = null, popup
 
 function songItem(kind, h) {
   const label = kind === 'hinos' ? 'Hino ' + h.n : kind === 'louvores' ? 'Louvor' : h.k === 'louvor' ? 'Novo louvor' : 'Novo hino';
-  return {key: kind + ':' + h.id, kind, title: h.t, label, sub: h.a, song: h,
-    slides: h.v.map((t, i) => ({k: 'song', text: t, info: [kind === 'hinos' ? h.n + ' · ' + h.t : h.t, (i + 1) + '/' + h.v.length], bot: ''}))};
+  const refrain = t => {const ls = t.split('\n').filter(l => l.trim() && !/^\s*\[[^\]]+\]\s*$/.test(l)); return ls.length > 0 && ls.every(l => /^_[^_]+_(\s*\[\dx\])?$/.test(l.trim()))};
+  return {key: kind + ':' + h.id, kind, title: h.t, label, sub: h.a, ini: h.ini, ref: h.ref, nota: h.nota, song: h,
+    slides: h.v.map((t, i) => ({k: 'song', text: t, sn: h.sn?.[i] || '', refrain: refrain(t), info: [kind === 'hinos' ? h.n + ' · ' + h.t : h.t, (i + 1) + '/' + h.v.length], bot: ''}))};
 }
 function deckItem(d) {
   return {key: 'conteudos:' + d.id, kind: 'conteudos', title: d.t, label: 'Slides próprios', sub: d.slides.length + ' slide' + (d.slides.length > 1 ? 's' : ''), deck: d,
@@ -174,20 +185,31 @@ function slideHTML(s) {
     return `<div class="s-deck"><h2>${esc(s.title)}</h2><div class="s-main"><div class="s-text d">${esc(s.text)}</div></div></div>`;
   }
   return `<div class="lay"><div class="s-top">${S.showInfo && s.k === 'song' ? `<span>${esc(s.info[0])}</span><span>${esc(s.info[1])}</span>` : ''}</div>
-    <div class="s-main"><div class="s-text${s.k === 'bible' ? ' b' : ''}">${richHTML(s.text, s.k)}</div></div><div class="s-bot">${esc(s.bot)}</div></div>`;
+    <div class="s-main"><div class="s-text${s.k === 'bible' ? ' b' : ''}">${richHTML(s.text, s.k, s)}</div></div><div class="s-bot">${esc(s.k === 'song' && S.stanza && s.sn ? T('Estrofe') + ' ' + s.sn : s.bot)}</div></div>`;
 }
-// marcações de apoio: [Homens] numa linha = quem canta; [2x] / [H] / [M] / [T] no fim da linha; (texto) = eco/resposta; ⟦…⟧ = fala de Jesus
+// marcações de apoio nas letras:
+//  [Homens] [Mulheres] [Todos] [Refrão] [Arranjo] sozinhos numa linha = quem canta / que trecho é (vira uma etiqueta colorida)
+//  [2x] [3x] no fim da linha = "bis" / "3 vezes" para aquela linha; [2x] sozinho numa linha = repete o trecho todo
+//  _texto_ = itálico (refrão)   **texto** = negrito   (texto) = eco ou resposta   ⟦…⟧ = fala de Jesus (Bíblia)
 const PART = {H: 'Homens', M: 'Mulheres', T: 'Todos'};
+const LABCLS = {homens: 'h', mulheres: 'm', todos: 't', refrao: 'r', coro: 'r', estribilho: 'r', arranjo: 'a', solo: 's'};
+const labCls = x => LABCLS[norm(PART[x] || x)] || 'x';
+const repTxt = n => +n === 2 ? 'bis' : n + ' ' + T('vezes');
 const plainText = t => String(t).replace(/[⟦⟧]/g, '');
-function richHTML(t, k) {
+function richHTML(t, k, s) {
   const h = esc(t);
   if (k === 'bible') return S.wj ? h.replace(/⟦/g, '<span class="wj">').replace(/⟧/g, '</span>') : h.replace(/[⟦⟧]/g, '');
   if (k !== 'song') return h;
-  if (!S.cues) return h.replace(/^[ \t]*\[[^\]\n]+\][ \t]*(\n|$)/gm, '').replace(/[ \t]*\[[^\]\n]+\]/g, '').trim();
-  return h.replace(/^[ \t]*\[([^\]\n]+)\][ \t]*$/gm, (_, x) => `<span class="cue-l">${T(PART[x] || x)}</span>`)
-    .replace(/[ \t]*\[(\d)x\]/gi, (_, n) => ` <span class="cue">${n}×</span>`)
-    .replace(/[ \t]*\[([^\]\n]+)\]/g, (_, x) => ` <span class="cue">${T(PART[x] || x)}</span>`)
+  const st = x => x.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, S.ital ? '<i>$1</i>' : '$1');
+  if (!S.cues) return st(h.replace(/^[ \t]*\[[^\]\n]+\][ \t]*(\n|$)/gm, '').replace(/[ \t]*\[[^\]\n]+\]/g, '')).trim();
+  let x = h.replace(/\n?^[ \t]*\[(\d)x\][ \t]*$/gm, (_, n) => `<span class="rep blk">${repTxt(n)}</span>`)
+    .replace(/^[ \t]*\[([^\]\n]+)\][ \t]*$/gm, (_, c) => `<span class="cue-l t-${labCls(c)}">${T(PART[c] || c)}</span>`)
+    .replace(/[ \t]*\[(\d)x\]/gi, (_, n) => ` <span class="rep">${repTxt(n)}</span>`)
+    .replace(/[ \t]*\[([^\]\n]+)\]/g, (_, c) => ` <span class="cue t-${labCls(c)}">${T(PART[c] || c)}</span>`)
     .replace(/\(([^()\n]+)\)/g, '<span class="echo">($1)</span>');
+  x = st(x);
+  if (s?.refrain && S.ital && !/^\s*<span class="cue-l/.test(x)) x = `<span class="cue-l t-r">${T('Refrão')}</span>\n` + x;
+  return x;
 }
 // desenha um estado no host: m = 'slide' | 'wait' | 'clear' | 'black'
 function paint(host, m, slide) {
@@ -289,8 +311,8 @@ function openItem(key, keepScroll) {
 }
 function cardHTML(s, i) {
   const im = s.k === 'deck' ? imgURL(s.img) : '';
-  const txt = s.k === 'deck' ? [s.title, s.text].filter(Boolean).join('\n\n') : s.text;
-  return `<div class="card${im ? ' img' : ''}" data-i="${i}"${im ? ` style="background-image:url('${im}')"` : ''}><span class="no">${i + 1}</span><span class="tag">${T('NO AR')}</span><span>${esc(txt.length > 220 ? txt.slice(0, 220) + '…' : txt)}</span></div>`;
+  const txt = s.k === 'deck' ? [s.title, s.text].filter(Boolean).join('\n\n') : s.k === 'song' ? s.text.replace(/\*\*/g, '').replace(/_([^_\n]+)_/g, '$1') : s.text;
+  return `<div class="card${im ? ' img' : ''}" data-i="${i}"${im ? ` style="background-image:url('${im}')"` : ''}><span class="no">${i + 1}</span>${s.k === 'song' && (s.sn || s.refrain) ? `<span class="sn${s.sn ? '' : ' r'}">${s.sn || T('Refrão')}</span>` : ''}<span class="tag">${T('NO AR')}</span><span>${esc(txt.length > 220 ? txt.slice(0, 220) + '…' : txt)}</span></div>`;
 }
 function renderWork() {
   const w = $('#work');
@@ -298,7 +320,7 @@ function renderWork() {
     w.innerHTML = `<div class="welcome"><span class="mark">${markSVG()}</span>
       <h2>Tudo pronto para a reunião</h2><p>Escolha um hino, uma passagem ou um slide na coluna da esquerda.</p>
       <div class="steps">
-       <div><b>1</b><p>Ligue o projetor como segunda tela e clique em <b>Abrir telão</b>.<br><small>${IS_APP ? 'O telão abre sozinho em tela cheia no projetor.' : 'Arraste a janela até o projetor e dê dois cliques nela.'}</small></p></div>
+       <div><b>1</b><p>Ligue o projetor como segunda tela e clique em <b>Abrir telão</b>.<br><small>${IS_APP ? 'O telão abre sozinho, em tela cheia, no projetor.' : 'O telão vai para a segunda tela. Clique nele (ou aperte F) para a tela cheia.'}</small></p></div>
        <div><b>2</b><p>Monte a <b>ordem da reunião</b> com o <b>+</b> ao lado de cada item.</p></div>
        <div><b>3</b><p>Clique numa tela para mandar ao telão e avance com <kbd>→</kbd> ou com o passador.</p></div>
       </div></div>`;
@@ -313,7 +335,7 @@ function renderWork() {
     cur.kind === 'conteudos' ? `<button id="aDk">${ic('edit')}Editar slides</button>` : '',
     `<button id="aGo" class="pri">${ic('play')}Projetar do início</button>`
   ].join('');
-  w.innerHTML = `<div class="whead"><div class="ttl"><div class="k">${esc(cur.label)}</div><h1>${esc(cur.title)}</h1>${cur.sub ? `<div class="a">${esc(cur.sub)}</div>` : ''}</div><div class="wact">${acts}</div></div>
+  w.innerHTML = `<div class="whead"><div class="ttl"><div class="k">${esc(cur.label)}</div><h1>${esc(cur.title)}</h1>${cur.ref ? `<div class="a ref">${esc(cur.ref)}</div>` : ''}${cur.sub || cur.ini ? `<div class="a">${esc(cur.sub || '')}${cur.ini ? ` <span class="ini" title="${T('Iniciais do autor no hinário')}">${esc(cur.ini)}</span>` : ''}</div>` : ''}${cur.nota?.length ? `<div class="nota"><b>${T('Observação do hinário')}:</b> ${esc(cur.nota.join(' '))}</div>` : ''}</div><div class="wact">${acts}</div></div>
     <div class="slides${bib ? ' verses' : ''}">${cur.slides.map((s, i) => bib
       ? `<div class="verse" data-i="${i}"><b>${s.num}</b><span>${richHTML(s.text, 'bible')}</span><span class="tag">${T('NO AR')}</span></div>`
       : cardHTML(s, i)).join('')}</div>`;
@@ -325,7 +347,7 @@ $('#work').addEventListener('click', e => {
   if (b.id === 'aQ') {toggleQ(cur.kind === 'biblia' ? `${cur.key}:${live?.item.key === cur.key ? live.idx : 0}` : cur.key); renderWork()}
   if (b.id === 'aPc' || b.id === 'aNc') moveChapter(b.id === 'aNc' ? 1 : -1);
   if (b.id === 'aGo') project(cur, 0);
-  if (b.id === 'aDup') editSong({t: cur.title, a: cur.sub || '', v: cur.song.v}, true, cur.kind === 'louvores' ? 'louvor' : 'hino');
+  if (b.id === 'aDup') editSong({t: cur.title, a: cur.sub || '', v: cur.song.v, nota: cur.song.nota}, true, cur.kind === 'louvores' ? 'louvor' : 'hino');
   if (b.id === 'aEd') editSong(cur.song);
   if (b.id === 'aDk') editDeck(cur.deck);
 });
@@ -421,7 +443,7 @@ function renderList() {
   L.innerHTML = res.map(h => {
     const key = tab + ':' + h.id, inQ = queue.some(k => baseKey(k) === key);
     return `<div class="row${cur?.key === key ? ' cur' : ''}" data-key="${esc(key)}" tabindex="0"><span class="n">${tab === 'hinos' ? h.n : '♪'}</span>
-      <span><span class="t">${esc(h.t)}</span><span class="s">${esc(h.v[0].split('\n')[0])}</span></span>
+      <span><span class="t">${esc(h.t)}</span><span class="s">${esc(plainSong(h.v[0]).trim().split('\n')[0])}</span></span>
       <button class="add${inQ ? ' in' : ''}" data-q="${esc(key)}" title="${inQ ? 'Tirar da' : 'Pôr na'} ordem da reunião">${ic(inQ ? 'check' : 'plus')}</button></div>`;
   }).join('') + (total > 300 ? `<p class="hint" style="padding:8px">Mostrando 300. Refine a busca.</p>` : '')
     + (!total ? `<div class="empty">${tab === 'minhas' && !q ? 'Nenhum hino ou louvor novo ainda.<br>Clique em <b>Novo hino ou louvor</b>: dá para importar um PowerPoint, colar a letra ou montar tela por tela.' : 'Nada encontrado.'}</div>` : '');
@@ -494,7 +516,7 @@ const kindName = k => k === 'louvor' ? 'louvor' : 'hino';
 function editSong(h, copy, kind) {
   editing = copy || !h ? null : h;
   $('#edTitle').textContent = editing ? 'Editar ' + kindName(h.k) : copy ? 'Copiar para a aba Novos' : 'Novo hino ou louvor';
-  $('#edT').value = h?.t || ''; $('#edA').value = h?.a || ''; $('#edV').value = h ? h.v.join('\n\n') : '';
+  $('#edT').value = h?.t || ''; $('#edA').value = h?.a || ''; $('#edN').value = (h?.nota || []).join(' '); $('#edV').value = h ? h.v.join('\n\n') : '';
   $('#edK').value = h?.k || kind || 'hino';
   $('#edDel').hidden = !editing; $('#edSend').hidden = !(C.suggest.whatsapp || C.suggest.email);
   setEdMode('text'); openM('mEd'); edPreview(); setTimeout(() => $('#edT').focus(), 50);
@@ -529,11 +551,20 @@ $('#edPages').addEventListener('click', e => {
 $('#mEd').addEventListener('focusin', e => {if (e.target.matches('textarea')) lastTA = e.target});
 $('#cueBar').addEventListener('mousedown', e => e.preventDefault());
 $('#cueBar').addEventListener('click', e => {
-  const c = e.target.closest('[data-cue]')?.dataset.cue; if (!c) return;
+  const btn = e.target.closest('[data-cue],[data-wrap]'); if (!btn) return;
   const ta = lastTA && lastTA.isConnected && !lastTA.closest('[hidden]') ? lastTA : edMode === 'text' ? $('#edV') : $$('#edPages textarea')[0];
-  const s = ta.selectionStart;
-  if (/^\[\D/.test(c)) ta.setRangeText((s && ta.value[s - 1] !== '\n' ? '\n' : '') + c + '\n', s, ta.selectionEnd, 'end');
-  else {let end = ta.value.indexOf('\n', s); if (end < 0) end = ta.value.length; ta.setRangeText(' ' + c, end, end, 'end')}
+  if (btn.dataset.wrap) {  // itálico / negrito: envolve a seleção (sem seleção, a linha do cursor)
+    const w = btn.dataset.wrap; let s = ta.selectionStart, f = ta.selectionEnd;
+    if (s === f) {s = ta.value.lastIndexOf('\n', s - 1) + 1; f = ta.value.indexOf('\n', f); if (f < 0) f = ta.value.length}
+    const seg = ta.value.slice(s, f), m = /^(\s*)([\s\S]*?)(\s*)$/.exec(seg);
+    if (!m[2]) return toast(T('Selecione o trecho primeiro.'));
+    const on = m[2].length > 2 * w.length && m[2].startsWith(w) && m[2].endsWith(w);
+    ta.setRangeText(m[1] + (on ? m[2].slice(w.length, -w.length) : w + m[2] + w) + m[3], s, f, 'end');
+  } else {
+    const c = btn.dataset.cue, s = ta.selectionStart;
+    if (/^\[\D/.test(c)) ta.setRangeText((s && ta.value[s - 1] !== '\n' ? '\n' : '') + c + '\n', s, ta.selectionEnd, 'end');
+    else {let end = ta.value.indexOf('\n', s); if (end < 0) end = ta.value.length; ta.setRangeText(' ' + c, end, end, 'end')}
+  }
   ta.focus(); ta.dispatchEvent(new Event('input', {bubbles: true}));
 });
 function edPreview() {
@@ -597,7 +628,7 @@ function saveSong() {
   const t = $('#edT').value.trim(), v = splitV($('#edV').value);
   if (!t || !v.length) {toast('Preencha o título e a letra.'); return null}
   const h = editing || {id: uid('m'), n: 0};
-  Object.assign(h, {t, a: $('#edA').value.trim(), v, k: $('#edK').value});
+  Object.assign(h, {t, a: $('#edA').value.trim(), v, k: $('#edK').value}); const nt = $('#edN').value.trim(); if (nt) h.nota = [nt]; else delete h.nota;
   if (!editing) mine.push(h);
   mine.sort((a, b) => a.t.localeCompare(b.t, 'pt'));
   store.set('songs', mine); indexSongs(); closeM('mEd');
@@ -739,11 +770,50 @@ function applyUI() {
   $('#brandChurch').textContent = S.church || 'Sua igreja';
   document.querySelector('meta[name=theme-color]').content = S.uiMode === 'light' ? '#f4f6fc' : '#14213f';
 }
+async function fillDisplays() {  // aplicativo: lista as telas ligadas para escolher onde o telão abre
+  $('#fsTelaoApp').hidden = !IS_APP; $('#fsTelaoWeb').hidden = IS_APP;
+  if (!IS_APP || !window.desktop.displays) return;
+  const ds = await window.desktop.displays(), sel = $('#telaoDisp');
+  sel.innerHTML = `<option value="auto">${T('Automática: a segunda tela')}</option>` + ds.map(d => `<option value="${d.id}">${esc(d.label)}</option>`).join('');
+  sel.value = ds.some(d => String(d.id) === String(S.telaoDisp)) ? String(S.telaoDisp) : 'auto';
+}
+// ---- Bíblia do próprio usuário: lê um .json (66 livros > capítulos > versículos) e guarda só neste computador ----
+function parseBibleFile(txt) {
+  const j = JSON.parse(txt), arr = Array.isArray(j) ? j : j.books || j.livros;
+  if (!Array.isArray(arr) || arr.length !== 66) throw new Error('livros');
+  return arr.map(b => {
+    const ch = b.chapters || b.c || b.capitulos;
+    if (!Array.isArray(ch) || !ch.length || !ch.every(Array.isArray)) throw new Error('capítulos');
+    return ch.map(c => c.map(v => String(v).replace(/\s+/g, ' ').trim() || '—'));
+  });
+}
+async function importBible(file) {
+  const name = $('#ibName').value.trim(), abbr = $('#ibAbbr').value.trim() || name.slice(0, 6), lang = $('#ibLang').value;
+  if (!name) return toast('Escreva o nome da versão antes de escolher o arquivo.');
+  let cs; try {cs = parseBibleFile(await file.text())} catch {return toast('Esse arquivo não tem o formato esperado (66 livros, com capítulos e versículos).')}
+  if (lang === 'en' && !BIBLIAS.kjv) try {await loadScript('biblias/kjv.js')} catch {}
+  const names = (lang === 'en' && BIBLIAS.kjv ? BIBLIAS.kjv : D.biblia).map(b => b.n);
+  const id = 'u_' + Date.now().toString(36), rec = {id, name, abbr, lang, books: cs.map((c, i) => ({n: names[i], c}))};
+  if (!await bibTx('readwrite', s => s.put(rec, id))) return toast('Não consegui guardar essa Bíblia neste navegador.');
+  BV[id] = [name, abbr, lang, 'Adicionada por você']; BIBLIAS[id] = rec.books;
+  $('#ibName').value = $('#ibAbbr').value = ''; await useBible(id); toast(`${name} adicionada e selecionada`);
+}
+async function removeBible(id) {
+  if (!window.confirm(T(`Remover “${BV[id]?.[0]}” deste computador?`))) return;
+  await bibTx('readwrite', s => s.delete(id));
+  if (S.bible === id) await useBible('blivre');
+  delete BV[id]; delete BIBLIAS[id]; renderSettings();
+}
+const renderUserBibles = () => {
+  const us = Object.keys(BV).filter(k => k.startsWith('u_'));
+  $('#ibList').innerHTML = us.map(k => `<div class="ibrow"><span>${esc(BV[k][0])} <small>(${esc(BV[k][1])})</small></span><button class="ghost" data-ibrm="${k}">Remover</button></div>`).join('');
+};
 function renderSettings() {
   $('#bibSel').innerHTML = Object.entries(BV).map(([k, v]) => `<option value="${k}">${v[0]} (${v[1]})</option>`).join('');
-  $('#bibCred').textContent = `Texto: ${BV[S.bible][0]} — ${BV[S.bible][3]}. ARA, NAA, NVI e NIV não estão incluídas porque têm direitos autorais das editoras.`;
+  $('#bibCred').textContent = `Texto: ${BV[S.bible][0]} — ${BV[S.bible][3]}. ARA, NAA, NVI e NIV têm direitos autorais das editoras: para usá-las, adicione o arquivo da sua versão (mais abaixo).`;
   $$('#mSet [data-s]').forEach(el => {const k = el.dataset.s; if (document.activeElement === el) return; el.type === 'checkbox' ? el.checked = !!S[k] : el.value = S[k]});
   $('#dimv').textContent = S.bgDim + '%'; $('#sizev').textContent = S.size + '%'; $('#sizebv').textContent = S.sizeBible + '%'; $('#sizedv').textContent = S.sizeDeck + '%';
+  fillDisplays(); renderUserBibles();
   $('#langs').innerHTML = [['pt', 'Português'], ['en', 'English']].map(([k, n]) => `<button data-lang="${k}" class="${S.lang === k ? 'on' : ''}">${n}</button>`).join('');
   $('#uiModes').innerHTML = [['dark', 'Escuro'], ['light', 'Claro']].map(([k, n]) => `<button data-uimode="${k}" class="${S.uiMode === k ? 'on' : ''}">${n}</button>`).join('');
   $('#uiColors').innerHTML = Object.entries(UICOLORS).map(([k, [n, c]]) => `<button data-uicolor="${k}" class="${S.uiColor === k ? 'on' : ''}" style="background:${c}">${n}</button>`).join('');
@@ -769,6 +839,7 @@ function applyS() {saveS(); applyUI(); renderSettings(); renderMeetings(); show(
 $('#mSet').addEventListener('input', e => {
   const el = e.target.closest('[data-s]'); if (!el) return;
   if (el.dataset.s === 'bible') return useBible(el.value);
+  if (el.dataset.s === 'telaoDisp') {S.telaoDisp = el.value; saveS(); window.desktop?.setTelaoDisplay(el.value); return}
   S[el.dataset.s] = el.type === 'checkbox' ? el.checked : el.type === 'range' || el.dataset.s === 'weight' ? +el.value : el.value; applyS();
   if (el.dataset.s === 'showVer') useBible(S.bible);  // a referência é montada quando o capítulo abre
 });
@@ -826,7 +897,7 @@ $('#bImport').onclick = async () => {
     if (typeof S.logo === 'string' && S.logo.startsWith('data:')) S.logo = imgPut(S.logo);
     if (!FONTS[S.font]) S.font = 'montserrat';
     const ids = new Set(mine.map(h => h.id));
-    for (const h of d.songs || []) if (h?.id && h.t && Array.isArray(h.v) && !ids.has(h.id)) mine.push({id: String(h.id), n: 0, t: String(h.t), a: String(h.a || ''), v: h.v.map(String)});
+    for (const h of d.songs || []) if (h?.id && h.t && Array.isArray(h.v) && !ids.has(h.id)) mine.push({id: String(h.id), n: 0, t: String(h.t), a: String(h.a || ''), v: h.v.map(String), k: h.k === 'louvor' ? 'louvor' : 'hino', ...(Array.isArray(h.nota) && h.nota.length ? {nota: h.nota.map(String)} : {})});
     const dids = new Set(decks.map(x => x.id));
     for (const x of d.decks || []) if (x?.id && Array.isArray(x.slides) && !dids.has(x.id)) decks.push({id: String(x.id), t: String(x.t || 'Slides'), slides: x.slides.map(s => ({layout: LAYOUTS[s.layout] ? s.layout : 'texto', title: String(s.title || ''), text: String(s.text || ''), img: String(s.img || '')}))});
     store.set('songs', mine); store.set('decks', decks); indexSongs();
@@ -847,19 +918,47 @@ function openTelao() {
   if (popup && !popup.closed) {popup.focus(); return}
   try {popup = window.open('', 'telao', 'popup,width=1280,height=720')} catch {popup = null}
   if (!popup) return toast('O navegador bloqueou a janela do telão. Permita pop-ups para este site e tente de novo.');
-  const d = popup.document;
+  const p = popup, d = p.document;
   d.open(); d.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><base href="${esc(location.href)}"><title>Telão · ${esc(S.church)}</title>
-    <link rel="stylesheet" href="stage.css"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}#st{height:100%}</style></head>
-    <body><div id="st"></div></body></html>`);
+    <link rel="stylesheet" href="stage.css"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}#st{height:100%}
+    #hint{position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);display:flex;align-items:center;gap:1.4vh;padding:1.4vh 2.8vh;border-radius:99px;background:#000d;color:#fff;border:1px solid #fff5;font:700 2.6vh system-ui,sans-serif;cursor:pointer;transition:opacity .5s;z-index:9;white-space:nowrap}
+    #hint kbd{font:inherit;padding:.2vh 1vh;border:1px solid #fff7;border-radius:.8vh}#hint.off{opacity:0;pointer-events:none}html.full #hint,html:fullscreen #hint{display:none}</style></head>
+    <body><div id="st"></div><div id="hint">${esc(T('Clique aqui para a tela cheia'))} <kbd>F</kbd></div></body></html>`);
   d.close();
-  d.addEventListener('dblclick', () => Promise.resolve().then(() => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}));
-  d.addEventListener('keydown', onKey);
-  const popRO = new popup.ResizeObserver(() => fit(d.querySelector('.stage')));
+  const full = () => !!d.fullscreenElement || (p.outerWidth >= p.screen.width - 2 && p.outerHeight >= p.screen.height - 2);
+  const toggleFs = () => IS_APP ? window.desktop.telao('fs')
+    : Promise.resolve().then(() => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {});
+  const hint = d.getElementById('hint'); let ht;
+  const wake = () => {hint.classList.remove('off'); clearTimeout(ht); ht = setTimeout(() => hint.classList.add('off'), 7000)};
+  const mark = () => d.documentElement.classList.toggle('full', full());
+  hint.onclick = toggleFs; wake(); mark();
+  d.addEventListener('mousemove', wake); p.addEventListener('resize', mark);
+  d.addEventListener('dblclick', toggleFs);
+  p.addEventListener('message', e => {if (e.data === 'pc-fs' && !full()) toggleFs()});
+  d.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && (k === 'f' || k === 'f11')) {e.preventDefault(); return toggleFs()}
+    if (k === 'escape') {if (IS_APP) window.desktop.telao('exit'); return}
+    onKey(e);
+  });
+  const popRO = new p.ResizeObserver(() => fit(d.querySelector('.stage')));
   popRO.observe(d.getElementById('st'));
-  popup.addEventListener('beforeunload', () => setTimeout(show, 100));
+  p.addEventListener('beforeunload', () => setTimeout(show, 100));
   (d.fonts?.ready || Promise.resolve()).then(() => fit(d.querySelector('.stage')));
-  toast(IS_APP ? 'Telão aberto na segunda tela' : 'Arraste a janela até o projetor e dê dois cliques nela');
+  if (IS_APP) window.desktop.displays().then(ds => toast(ds.length > 1 ? 'Telão aberto em tela cheia na segunda tela' : 'Só há uma tela: o telão abriu em janela. Aperte F nele para a tela cheia.'));
+  else placeOnOtherScreen(p).then(moved => toast(moved ? 'Telão na segunda tela. Clique nele (ou aperte F) para a tela cheia.' : 'Arraste a janela até o projetor e clique nela (ou aperte F) para a tela cheia.'));
   show();
+}
+// navegador (Chrome/Edge): com a permissão “gerenciar janelas”, leva o telão para a outra tela sozinho
+async function placeOnOtherScreen(p) {
+  if (!window.getScreenDetails) return false;
+  try {
+    const sd = await window.getScreenDetails(), o = sd.screens.find(s => s !== sd.currentScreen);
+    if (!o || p.closed) return false;
+    p.moveTo(o.availLeft, o.availTop); p.resizeTo(o.availWidth, o.availHeight);
+    try {p.postMessage('pc-fs', '*', {delegate: 'fullscreen'})} catch {}
+    return true;
+  } catch {return false}
 }
 $('#bPrev').onclick = () => step(-1);
 $('#bNext').onclick = () => step(1);
@@ -901,6 +1000,49 @@ if (!IS_APP) {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 if (IS_APP && window.desktop.onTelao) window.desktop.onTelao(openTelao);
+
+// ---------- atualizações ----------
+// aplicativo: o Windows baixa e instala sozinho (um clique); o Mac, sem assinatura da Apple, abre a página de download.
+// versão online: compara a versão publicada com a que está aberta e pede para recarregar.
+const updBar = $('#upd'); let updAct = '', updHide = '';
+function showUpd(o) {
+  if (o.s === 'none') return toast(o.dev ? 'A atualização automática funciona só no aplicativo instalado.' : 'Você já está com a versão mais recente.');
+  if (o.s === 'available' || o.s === 'web') if (updHide === o.v) return;
+  const m = {
+    available: {t: `${T('Nova versão disponível:')} ${o.v}`, b: o.mac ? 'Baixar a nova versão' : 'Atualizar agora', act: 'download'},
+    web: {t: `${T('Nova versão disponível:')} ${o.v}`, b: 'Atualizar agora', act: 'reload'},
+    downloading: {t: `${T('Baixando a atualização…')} ${o.pct}%`, pct: o.pct},
+    ready: {t: 'Atualização pronta. Reinicie o aplicativo para concluir.', b: 'Reiniciar agora', act: 'install'},
+    error: {t: 'Não consegui atualizar sozinho.', b: 'Baixar o instalador', act: 'manual'}
+  }[o.s];
+  if (!m) return;
+  updAct = m.act || ''; updHide = o.v || updHide;
+  $('#updTxt').textContent = T(m.t); $('#updProg').hidden = m.pct == null; if (m.pct != null) $('#updProg i').style.width = m.pct + '%';
+  $('#updAct').hidden = !m.b; if (m.b) $('#updAct').textContent = T(m.b);
+  $('#updNo').hidden = o.s === 'downloading'; updBar.hidden = false;
+}
+$('#updAct').onclick = () => {
+  if (updAct === 'download') window.desktop.downloadUpdate();
+  else if (updAct === 'install') window.desktop.installUpdate();
+  else if (updAct === 'reload') location.reload();
+  else if (updAct === 'manual') openLink(/Mac/i.test(navigator.platform) ? C.downloads.mac : C.downloads.win);
+};
+$('#updNo').onclick = () => {updBar.hidden = true};
+const newer = (a, b) => {const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false};
+async function checkWeb(manual) {
+  if (!/^https?:$/.test(location.protocol)) return manual && showUpd({s: 'none', dev: true});
+  try {
+    const t = await (await fetch('config.js', {cache: 'no-store'})).text(), v = /version:\s*'([\d.]+)'/.exec(t)?.[1];
+    if (v && newer(v, C.version)) showUpd({s: 'web', v}); else if (manual) showUpd({s: 'none'});
+  } catch {if (manual) toast('Não consegui verificar agora. Confira a internet.')}
+}
+$('#ibPick').onclick = () => $('#ibFile').click();
+$('#ibFile').onchange = e => {const f = e.target.files[0]; e.target.value = ''; if (f) importBible(f)};
+$('#ibList').addEventListener('click', e => {const k = e.target.closest('[data-ibrm]')?.dataset.ibrm; if (k) removeBible(k)});
+$('#bUpd').onclick = () => IS_APP ? window.desktop.checkUpdate() : checkWeb(true);
+if (IS_APP) {window.desktop.onUpdate(showUpd); window.desktop.onUpdateMenu?.(() => window.desktop.checkUpdate()); window.desktop.setTelaoDisplay?.(S.telaoDisp || 'auto')}
+else {setTimeout(checkWeb, 15000); setInterval(checkWeb, 20 * 60 * 1000); document.addEventListener('visibilitychange', () => {if (!document.hidden) checkWeb()})}
+
 
 if (!D.hinos.length) toast('Arquivo data.js não encontrado.');
 if (S.bible !== 'blivre') await useBible(S.bible);
