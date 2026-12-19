@@ -265,7 +265,7 @@ kbd{font:700 11px var(--ui);border:1px solid var(--line2);border-radius:5px;padd
 .card .sn.r{background:#6d28d9}
 .whead .a.ref{color:var(--acc2);font-weight:700}
 .whead .ini{font:700 11px ui-monospace,Menlo,Consolas,monospace;padding:1px 7px;border-radius:6px;border:1px solid var(--line2);color:var(--mute);margin-left:4px}
-.nota{margin-top:8px;padding:8px 12px;border-left:3px solid var(--acc);background:var(--panel2);border-radius:0 8px 8px 0;font-size:13px;color:var(--ink);font-weight:500}
+.nota{margin-top:8px;padding:8px 12px;border:1px solid var(--accline);background:var(--accbg);border-radius:10px;font-size:13px;color:var(--ink);font-weight:500}
 .legend{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .lg{font:800 11px var(--ui);letter-spacing:.1em;text-transform:uppercase;padding:5px 11px;border-radius:7px;color:#fff;background:#475569}
 .lg.t-h,.cuebar .t-h{background:#1d4ed8}.lg.t-m,.cuebar .t-m{background:#be185d}.lg.t-t,.cuebar .t-t{background:#047857}.lg.t-r,.cuebar .t-r{background:#6d28d9}
