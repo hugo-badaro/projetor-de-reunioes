@@ -851,6 +851,14 @@ function renderApi() {
     return `<div class="ibrow"><span>${esc(v.sigla)} <small>${esc(v.nome)}</small> ${st}</span><span><button class="${r ? 'ghost' : ''}" data-apidl="${esc(v.id)}"${apiBusy || !apiKey ? ' disabled' : ''}>${r ? 'Renovar' : 'Baixar'}</button>${r ? `<button class="ghost" data-ibrm="${esc(r.id)}">Remover</button>` : ''}</span></div>`;
   }).join('');
 }
+// ao salvar a chave: baixa sozinha as 3 versões principais (o plano gratuito do api.bible inclui até 3 Bíblias com direitos autorais)
+const API_AUTO = ['ARA', 'NAA', 'NTLH'];
+async function apiAutoBaixar() {
+  const falta = (apiVers || []).filter(v => API_AUTO.includes(v.sigla) && !UB.some(r => r.apiId === v.id && !API.vencida(r.baixadoEm)));
+  if (!falta.length) return;
+  toast(`Baixando ${falta.map(v => v.sigla).join(', ')} em segundo plano. Pode continuar usando o programa.`);
+  for (const v of falta) await apiBaixar(v.id);
+}
 async function apiAuto() {  // ao abrir: renova sozinho o que está perto de vencer (se tiver chave e internet)
   if (!apiKey || !navigator.onLine) return;
   for (const r of UB.filter(x => x.api && API.precisaRenovar(x.baixadoEm))) {
@@ -1101,6 +1109,7 @@ $('#apiSave').onclick = async () => {
   if (v) {if (!/^[\w-]{16,64}$/.test(v)) return apiSay('Essa chave parece incompleta. Copie-a de novo no painel do api.bible.'); apiKey = v; store.set('apikey', v); $('#apiKey').value = ''}
   if (!apiKey) return apiSay('Cole a sua chave do api.bible no campo acima.');
   await apiVersoes();
+  if (apiVers) apiAutoBaixar();
 };
 $('#apiForget').onclick = () => {apiKey = ''; apiVers = null; store.set('apikey', ''); apiSay('Chave apagada deste computador. As Bíblias já baixadas continuam até vencer.'); renderApi()};
 $('#apiBox').addEventListener('toggle', () => {if ($('#apiBox').open && apiKey && !apiVers) apiVersoes()});

@@ -117,6 +117,7 @@ const EN = {
 };
 Object.assign(EN, {
   'Bíblias do api.bible (ARA, NAA, NTLH e outras)': 'api.bible Bibles (ARA, NAA, NTLH and others)',
+  'Ao salvar a chave, ARA, NAA e NTLH são baixadas sozinhas, uma depois da outra. As outras versões você baixa quando quiser (o plano gratuito inclui até 3 Bíblias com direitos autorais).': 'When you save the key, ARA, NAA and NTLH are downloaded automatically, one after the other. You can download the other versions whenever you want (the free plan includes up to 3 copyrighted Bibles).',
   'Chave do api.bible': 'api.bible key', 'Salvar e ver as versões': 'Save and see the versions', 'Apagar a chave': 'Delete the key',
   'Versões com direitos autorais liberadas de graça pelo api.bible para uso sem fins comerciais. Cada igreja usa a sua própria chave gratuita (crie a conta em api.bible). A chave fica só neste computador e não entra na cópia de segurança. O texto baixado vale por 30 dias e é renovado sozinho quando houver internet; baixar uma versão usa cerca de 270 chamadas do limite mensal da sua conta.': 'Copyrighted versions made available free of charge by api.bible for non-commercial use. Each church uses its own free key (create an account at api.bible). The key stays only on this computer and is not included in the backup. Downloaded text is valid for 30 days and renews itself when there is internet; downloading one version uses about 270 calls of your account\'s monthly limit.',
  "Estrofe": "Verse",
