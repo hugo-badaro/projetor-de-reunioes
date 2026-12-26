@@ -7,7 +7,7 @@
 
   async function chamar(chave, caminho, fx) {
     const r = await (fx || fetch)(BASE + caminho, {headers: {'api-key': chave}});
-    if (r.status === 401 || r.status === 403) throw new Error('O api.bible recusou a chave. Confira se ela foi copiada inteira.');
+    if (r.status === 401 || r.status === 403) throw new Error('O api.bible recusou o acesso (chave incorreta ou versão não liberada no seu plano).');
     if (r.status === 429) throw new Error('Limite de chamadas do api.bible atingido. Tente mais tarde.');
     if (!r.ok) throw new Error('O api.bible respondeu com erro ' + r.status + '.');
     return r.json();

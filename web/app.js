@@ -823,7 +823,7 @@ let apiKey = store.get('apikey', ''), apiVers = null, apiBusy = false;
 const apiSay = t => {const e = $('#apiMsg'); if (e) e.textContent = t};
 async function apiBaixar(apiId) {
   if (apiBusy) return toast('Aguarde o download atual terminar.');
-  apiBusy = true; renderApi();
+  apiBusy = true; renderApi(); let ok = false;
   const sig = apiVers?.find(v => v.id === apiId)?.sigla || UB.find(r => r.apiId === apiId)?.abbr || '';
   try {
     const b = await API.baixar(apiKey, apiId, {nomesLivros: D.biblia.map(x => x.n), aoAndar: i => apiSay(`Baixando ${sig}: livro ${i + 1} de 66… (leva alguns minutos; pode continuar usando o programa)`)});
@@ -831,9 +831,9 @@ async function apiBaixar(apiId) {
     if (!await bibTx('readwrite', s => s.put(rec, id))) throw new Error('Não consegui guardar essa Bíblia neste navegador.');
     const i = UB.findIndex(r => r.id === id); if (i > -1) UB[i] = rec; else UB.push(rec);
     registrarApi(rec); apiSay(`${b.sigla} pronta. ${b.credito}`);
-    toast(`${b.sigla} baixada e pronta para usar`);
-  } catch (e) {apiSay(e.message); toast(e.message)}
-  apiBusy = false; renderSettings();
+    toast(`${b.sigla} baixada e pronta para usar`); ok = true;
+  } catch (e) {apiSay(`${sig}: ${e.message}`); toast(`${sig}: ${e.message}`)}
+  apiBusy = false; renderSettings(); return ok;
 }
 async function apiVersoes() {
   if (!apiKey) return;
@@ -851,13 +851,17 @@ function renderApi() {
     return `<div class="ibrow"><span>${esc(v.sigla)} <small>${esc(v.nome)}</small> ${st}</span><span><button class="${r ? 'ghost' : ''}" data-apidl="${esc(v.id)}"${apiBusy || !apiKey ? ' disabled' : ''}>${r ? 'Renovar' : 'Baixar'}</button>${r ? `<button class="ghost" data-ibrm="${esc(r.id)}">Remover</button>` : ''}</span></div>`;
   }).join('');
 }
-// ao salvar a chave: baixa sozinha as 3 versões principais (o plano gratuito do api.bible inclui até 3 Bíblias com direitos autorais)
-const API_AUTO = ['ARA', 'NAA', 'NTLH'];
+// ao salvar a chave: baixa sozinha todas as versões liberadas na conta, as principais primeiro; a que o plano não permitir é pulada
+const API_ORDEM = ['ARA', 'NAA', 'NTLH', 'ARC', 'RC69', 'TB', 'BLT', 'TfTP'];
 async function apiAutoBaixar() {
-  const falta = (apiVers || []).filter(v => API_AUTO.includes(v.sigla) && !UB.some(r => r.apiId === v.id && !API.vencida(r.baixadoEm)));
+  const pos = s => (API_ORDEM.indexOf(s) + 1 || 99);
+  const falta = (apiVers || []).filter(v => !UB.some(r => r.apiId === v.id && !API.vencida(r.baixadoEm))).sort((a, b) => pos(a.sigla) - pos(b.sigla));
   if (!falta.length) return;
-  toast(`Baixando ${falta.map(v => v.sigla).join(', ')} em segundo plano. Pode continuar usando o programa.`);
-  for (const v of falta) await apiBaixar(v.id);
+  toast(`Baixando ${falta.length} versões em segundo plano (cerca de 4 minutos cada). Pode continuar usando o programa.`);
+  const falhou = [];
+  for (const v of falta) if (!await apiBaixar(v.id)) falhou.push(v.sigla);
+  const msg = falhou.length ? `Não baixou: ${falhou.join(', ')}. O plano gratuito do api.bible inclui até 3 Bíblias com direitos autorais; confira no painel quais estão ativas e use "Baixar" para tentar de novo.` : 'Todas as versões foram baixadas.';
+  apiSay(msg); toast(msg);
 }
 async function apiAuto() {  // ao abrir: renova sozinho o que está perto de vencer (se tiver chave e internet)
   if (!apiKey || !navigator.onLine) return;
