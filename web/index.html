@@ -97,7 +97,7 @@
  <header><h2>Personalizar</h2><button class="ghost icon" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
  <div class="setwrap">
   <nav class="setnav" id="setnav">
-   <button data-sec="igreja" class="on">Igreja</button><button data-sec="app">Aparência do app</button><button data-sec="telao">Fundos e imagens</button><button data-sec="letras">Letras no telão</button><button data-sec="espera">Tela de espera</button><button data-sec="backup">Cópia de segurança</button>
+   <button data-sec="igreja" class="on">Igreja</button><button data-sec="app">Aparência do app</button><button data-sec="telao">Fundos e imagens</button><button data-sec="letras">Letras no telão</button><button data-sec="espera">Tela de espera</button><button data-sec="backup">Cópia de segurança</button><button data-sec="sobre">Sobre a plataforma</button>
   </nav>
   <div class="setpane">
    <section data-sec="igreja" class="on">
@@ -144,9 +144,10 @@
    <section data-sec="letras">
     <fieldset class="fs"><legend>Fonte do telão</legend><div class="chips" id="fonts"></div></fieldset>
     <fieldset class="fs"><legend>Tamanho</legend>
-     <label>Hinos e louvores: <span id="sizev"></span><input type="range" data-s="size" min="60" max="130"></label>
-     <label>Bíblia: <span id="sizebv"></span><input type="range" data-s="sizeBible" min="60" max="150"></label>
-     <label>Slides próprios: <span id="sizedv"></span><input type="range" data-s="sizeDeck" min="60" max="150"></label>
+     <label>Hinos e louvores: <span id="sizev"></span><input type="range" data-s="size" min="20" max="130"></label>
+     <label>Bíblia: <span id="sizebv"></span><input type="range" data-s="sizeBible" min="20" max="150"></label>
+     <label>Slides próprios: <span id="sizedv"></span><input type="range" data-s="sizeDeck" min="20" max="150"></label>
+     <p class="note">100% é o maior tamanho que ainda cabe inteiro na tela. Diminua para deixar a letra menor (mínimo 20%).</p>
     </fieldset>
     <fieldset class="fs"><legend>Estilo</legend>
      <label>Espessura da letra<select data-s="weight"><option value="500">Normal</option><option value="650">Seminegrito (recomendado)</option><option value="780">Negrito</option></select></label>
@@ -165,7 +166,7 @@
       <div id="ibList"></div>
      </details>
      <details class="ib" id="apiBox"><summary>Bíblias do api.bible (ARA, NAA, NTLH e outras)</summary>
-      <p class="note">Versões com direitos autorais liberadas de graça pelo api.bible para uso sem fins comerciais. Cada igreja usa a sua própria chave gratuita (crie a conta em api.bible). A chave fica só neste computador e não entra na cópia de segurança. O texto baixado vale por 30 dias e é renovado sozinho quando houver internet; baixar uma versão usa cerca de 270 chamadas do limite mensal da sua conta.</p>
+      <p class="note">Versões com direitos autorais liberadas de graça pelo api.bible para uso sem fins comerciais. Cada igreja usa uma chave gratuita. Como pegar a sua, em 2 minutos: 1) abra api.bible e crie uma conta grátis; 2) no painel, crie um app (plano Starter, uso não comercial) e copie a "API Key"; 3) cole a chave no campo abaixo e toque em "Salvar e ver as versões". Se preferir, peça a chave ao Auditório Evangélico, que passa em particular. A chave fica só neste computador e não entra na cópia de segurança. O texto baixado vale por 30 dias e é renovado sozinho quando houver internet; baixar uma versão usa cerca de 270 chamadas do limite mensal da sua conta.</p>
       <div class="ibform"><label>Chave do api.bible<input id="apiKey" type="password" autocomplete="off" spellcheck="false"></label></div>
       <div class="chips"><button id="apiSave">Salvar e ver as versões</button><button class="ghost" id="apiForget">Apagar a chave</button></div>
       <p class="note">Ao salvar a chave, todas as versões liberadas na sua conta são baixadas sozinhas, uma depois da outra (cerca de 4 minutos cada; as principais primeiro). Se o plano não permitir alguma, ela é pulada e o aviso aparece aqui. Todas juntas usam cerca de 2.200 das 5.000 chamadas mensais do plano gratuito.</p>
@@ -202,6 +203,18 @@
     <fieldset class="fs"><legend>Restaurar</legend>
      <p class="note">Volta a aparência ao padrão. Suas músicas, slides e a ordem da reunião ficam.</p>
      <div class="chips"><button class="ghost" id="bReset">Restaurar aparência padrão</button></div>
+    </fieldset>
+   </section>
+   <section data-sec="sobre">
+    <fieldset class="fs"><legend>Sobre a plataforma</legend>
+     <p class="note"><b>Projetor de Reuniões</b>, criado pelo Auditório Evangélico de Manaus. Hinos, Bíblia e slides para o telão, de graça para as igrejas.</p>
+     <p class="note" id="aboutVer"></p>
+     <div class="chips"><button class="pri" id="bUpd2"><svg class="i"><use href="#i-download"/></svg>Procurar atualização agora</button></div>
+     <p class="note" id="aboutChk" role="status"></p>
+     <p class="note">O aplicativo procura atualização sozinho ao abrir e a cada hora; a versão online, a cada 20 minutos. Quando houver uma nova, aparece um aviso no alto da tela.</p>
+    </fieldset>
+    <fieldset class="fs"><legend>Mais</legend>
+     <div class="chips"><button id="bSite">Abrir o site e os instaladores</button><button id="bFb2"><svg class="i"><use href="#i-chat"/></svg>Pedir ajuste ou melhoria</button></div>
     </fieldset>
    </section>
   </div>
@@ -326,7 +339,7 @@
   </div>
   <div class="chips"><button id="bFb"><svg class="i"><use href="#i-chat"/></svg>Pedir ajuste ou melhoria</button><button id="bRep2"><svg class="i"><use href="#i-chart"/></svg>Relatórios de uso</button></div>
   <div class="credit"><p>Criado pelo <b>Auditório Evangélico de Manaus</b>.</p><p>Toda honra e toda glória sejam dadas ao nosso Senhor Jesus!</p></div>
-  <p class="note"><span>Bíblias: Bíblia Livre (© 2018 Diego Santos, Mario Sérgio e Marco Teles, CC BY 3.0 BR); Nova Bíblia Viva (© Biblica, CC BY-SA 4.0); Almeida Revista e Corrigida (1911), Bíblia Portuguesa Mundial, King James e Berean Standard Bible (domínio público). Hinário: Hinos e Cânticos.</span> <span id="ver"></span> <button id="bUpd" class="ghost">Procurar atualização</button></p>
+  <p class="note"><span>Bíblias: Bíblia Livre (© 2018 Diego Santos, Mario Sérgio e Marco Teles, CC BY 3.0 BR); Nova Bíblia Viva (© Biblica, CC BY-SA 4.0); Bíblia Portuguesa Mundial, King James e Berean Standard Bible (domínio público). Hinário: Hinos e Cânticos.</span> <span id="ver"></span> <button id="bUpd" class="ghost">Procurar atualização</button></p>
  </div>
 </div></div>
 

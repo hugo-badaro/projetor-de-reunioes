@@ -5,7 +5,7 @@ Projeta hinos, louvores e a Bíblia no telão da igreja. Gratuito, funciona sem 
 **Usar online:** https://hugo-badaro.github.io/projetor-de-reunioes/
 **Baixar o aplicativo:** [Windows](https://github.com/hugo-badaro/projetor-de-reunioes/releases/latest/download/Projetor-de-Reunioes-Windows.exe) · [Mac](https://github.com/hugo-badaro/projetor-de-reunioes/releases/latest/download/Projetor-de-Reunioes-Mac.dmg)
 
-- 686 hinos do hinário *Hinos e Cânticos* (19ª edição, com itálico dos refrões, “bis”, número da estrofe e observações), 33 louvores e a Bíblia completa em várias versões (Bíblia Livre, Almeida Revista e Corrigida 1911, Nova Bíblia Viva, Bíblia Portuguesa Mundial, King James, Berean). Dá para adicionar o arquivo de uma versão com direitos autorais (ARA, NVI…).
+- 686 hinos do hinário *Hinos e Cânticos* (19ª edição, com itálico dos refrões, “bis”, número da estrofe e observações), 33 louvores e a Bíblia completa em várias versões (Bíblia Livre, Nova Bíblia Viva, Bíblia Portuguesa Mundial, King James, Berean). Dá para adicionar o arquivo de uma versão com direitos autorais (ARA, NVI…).
 - Prévia separada do que está no ar: prepare o próximo hino enquanto o atual segue no telão.
 - Ordem do culto, tela preta, tela sem texto, tela de espera.
 - Personalização: nome e cidade da igreja, mensagem ou versículo da espera, símbolo ou logotipo, fundos e imagem de fundo, fonte e tamanho.
@@ -24,4 +24,4 @@ Criado pelo **Auditório Evangélico de Manaus**. Toda honra e toda glória seja
 - A atualização automática do Windows lê o `latest.yml` publicado junto de cada versão; só funciona a partir de quem já instalou a versão 1.4.0 ou mais nova.
 - Como os hinos foram atualizados: veja `ATUALIZACAO-HINOS.md`.
 
-Textos bíblicos: Bíblia Livre (© 2018 Diego Santos, Mario Sérgio e Marco Teles, CC BY 3.0 BR); Nova Bíblia Viva (© Biblica, CC BY-SA 4.0); Almeida Revista e Corrigida (Lisboa, 1911), Bíblia Portuguesa Mundial, King James e Berean Standard Bible (domínio público). ARA, NAA, NVI e NIV não são distribuídas aqui por direitos autorais.
+Textos bíblicos: Bíblia Livre (© 2018 Diego Santos, Mario Sérgio e Marco Teles, CC BY 3.0 BR); Nova Bíblia Viva (© Biblica, CC BY-SA 4.0); Bíblia Portuguesa Mundial, King James e Berean Standard Bible (domínio público). ARA, NAA, NVI e NIV não são distribuídas aqui por direitos autorais.

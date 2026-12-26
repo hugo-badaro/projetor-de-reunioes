@@ -97,7 +97,6 @@ const ABBR = 'Gn Êx Lv Nm Dt Js Jz Rt 1Sm 2Sm 1Rs 2Rs 1Cr 2Cr Ed Ne Et Jó Sl P
 const ABBR_EN = 'Gen Exod Lev Num Deut Josh Judg Ruth 1Sam 2Sam 1Kgs 2Kgs 1Chr 2Chr Ezra Neh Esth Job Ps Prov Eccl Song Isa Jer Lam Ezek Dan Hos Joel Amos Obad Jonah Mic Nah Hab Zeph Hag Zech Mal Matt Mark Luke John Acts Rom 1Cor 2Cor Gal Eph Phil Col 1Thess 2Thess 1Tim 2Tim Titus Phlm Heb Jas 1Pet 2Pet 1John 2John 3John Jude Rev'.split(' ');
 // versões da Bíblia: só traduções de domínio público ou licença livre (as outras exigem licença da editora)
 const BV = {blivre: ['Bíblia Livre', 'BLIVRE', 'pt', 'CC BY 3.0 BR'], bpm: ['Bíblia Portuguesa Mundial', 'BPM', 'pt', 'Domínio público'], onbv: ['Nova Bíblia Viva', 'NBV', 'pt', 'Biblica, CC BY-SA 4.0'],
-  arc: ['Almeida Revista e Corrigida (1911)', 'ARC 1911', 'pt', 'Domínio público; ortografia original de 1911'],
   kjv: ['King James Version', 'KJV', 'en', 'Domínio público'], bsb: ['Berean Standard Bible', 'BSB', 'en', 'Domínio público']};
 const BIBLIAS = window.BIBLIAS = window.BIBLIAS || {};
 BIBLIAS.blivre = D.biblia;
@@ -236,7 +235,7 @@ function fit(st) {  // maior fonte em que o texto cabe inteiro
   const W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const Hb = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const f = k === 'bible' ? S.sizeBible : k === 'deck' ? S.sizeDeck : S.size;
-  let lo = H * .025, hi = H * (k === 'deck' && t.classList.contains('d') ? .11 : .16) * f / 100;
+  let lo = H * .006, hi = H * (k === 'deck' && t.classList.contains('d') ? .11 : .16) * f / 100;
   for (let i = 0; i < 14; i++) {
     const m = (lo + hi) / 2; t.style.fontSize = m + 'px';
     (t.scrollHeight <= Hb + 1 && t.scrollWidth <= W + 1) ? lo = m : hi = m;
@@ -1071,6 +1070,8 @@ if (IS_APP && window.desktop.onTelao) window.desktop.onTelao(openTelao);
 // versão online: compara a versão publicada com a que está aberta e pede para recarregar.
 const updBar = $('#upd'); let updAct = '', updHide = '';
 function showUpd(o) {
+  const hh = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  $('#aboutChk').textContent = o.s === 'none' ? `${T(o.dev ? 'A atualização automática funciona só no aplicativo instalado.' : 'Você já está com a versão mais recente.')} (${hh})` : o.s === 'available' || o.s === 'web' ? `${T('Nova versão disponível:')} ${o.v} (${hh})` : $('#aboutChk').textContent;
   if (o.s === 'none') return toast(o.dev ? 'A atualização automática funciona só no aplicativo instalado.' : 'Você já está com a versão mais recente.');
   if (o.s === 'available' || o.s === 'web') if (updHide === o.v) return;
   const m = {
@@ -1117,7 +1118,11 @@ $('#apiSave').onclick = async () => {
 };
 $('#apiForget').onclick = () => {apiKey = ''; apiVers = null; store.set('apikey', ''); apiSay('Chave apagada deste computador. As Bíblias já baixadas continuam até vencer.'); renderApi()};
 $('#apiBox').addEventListener('toggle', () => {if ($('#apiBox').open && apiKey && !apiVers) apiVersoes()});
-$('#bUpd').onclick = () => IS_APP ? window.desktop.checkUpdate() : checkWeb(true);
+const lookUpd = () => {$('#aboutChk').textContent = T('Procurando…') + ' ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}); IS_APP ? window.desktop.checkUpdate() : checkWeb(true)};
+$('#bUpd').onclick = $('#bUpd2').onclick = lookUpd;
+$('#aboutVer').textContent = $('#ver').textContent;
+$('#bSite').onclick = () => openLink(C.site || 'https://hugo-badaro.github.io/projetor-de-reunioes/');
+$('#bFb2').onclick = () => $('#bFb').click();
 if (IS_APP) {window.desktop.onUpdate(showUpd); window.desktop.onUpdateMenu?.(() => window.desktop.checkUpdate()); window.desktop.setTelaoDisplay?.(S.telaoDisp || 'auto')}
 else {setTimeout(checkWeb, 15000); setInterval(checkWeb, 20 * 60 * 1000); document.addEventListener('visibilitychange', () => {if (!document.hidden) checkWeb()})}
 

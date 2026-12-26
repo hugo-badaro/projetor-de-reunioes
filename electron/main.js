@@ -91,7 +91,7 @@ function setupUpdater() {
   updater.on('download-progress', p => sendUpd({s: 'downloading', pct: Math.round(p.percent)}));
   updater.on('update-downloaded', i => sendUpd({s: 'ready', v: i.version}));
   updater.on('error', e => {if (manualCheck) sendUpd({s: 'error', msg: String(e?.message || e).slice(0, 140)}); manualCheck = false});
-  setTimeout(check, 10000); setInterval(check, 4 * 3600 * 1000);
+  setTimeout(check, 10000); setInterval(check, 3600 * 1000);
 }
 const check = () => updater.checkForUpdates().catch(() => {});
 ipcMain.on('upd-check', () => {manualCheck = true; if (updater && app.isPackaged) check(); else sendUpd({s: 'none', dev: true})});
