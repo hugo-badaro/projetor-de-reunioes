@@ -116,6 +116,9 @@ const EN = {
   'Editar hino': 'Edit hymn', 'Editar louvor': 'Edit praise song', 'ver original': 'view original'
 };
 Object.assign(EN, {
+  'Bíblias do api.bible (ARA, NAA, NTLH e outras)': 'api.bible Bibles (ARA, NAA, NTLH and others)',
+  'Chave do api.bible': 'api.bible key', 'Salvar e ver as versões': 'Save and see the versions', 'Apagar a chave': 'Delete the key',
+  'Versões com direitos autorais liberadas de graça pelo api.bible para uso sem fins comerciais. Cada igreja usa a sua própria chave gratuita (crie a conta em api.bible). A chave fica só neste computador e não entra na cópia de segurança. O texto baixado vale por 30 dias e é renovado sozinho quando houver internet; baixar uma versão usa cerca de 270 chamadas do limite mensal da sua conta.': 'Copyrighted versions made available free of charge by api.bible for non-commercial use. Each church uses its own free key (create an account at api.bible). The key stays only on this computer and is not included in the backup. Downloaded text is valid for 30 days and renews itself when there is internet; downloading one version uses about 270 calls of your account\'s monthly limit.',
  "Estrofe": "Verse",
  "Refrão": "Chorus",
  "vezes": "times",

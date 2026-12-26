@@ -164,6 +164,13 @@
       <button id="ibPick"><svg class="i"><use href="#i-upload"/></svg>Escolher o arquivo…</button><input type="file" id="ibFile" accept=".json,application/json" hidden>
       <div id="ibList"></div>
      </details>
+     <details class="ib" id="apiBox"><summary>Bíblias do api.bible (ARA, NAA, NTLH e outras)</summary>
+      <p class="note">Versões com direitos autorais liberadas de graça pelo api.bible para uso sem fins comerciais. Cada igreja usa a sua própria chave gratuita (crie a conta em api.bible). A chave fica só neste computador e não entra na cópia de segurança. O texto baixado vale por 30 dias e é renovado sozinho quando houver internet; baixar uma versão usa cerca de 270 chamadas do limite mensal da sua conta.</p>
+      <div class="ibform"><label>Chave do api.bible<input id="apiKey" type="password" autocomplete="off" spellcheck="false"></label></div>
+      <div class="chips"><button id="apiSave">Salvar e ver as versões</button><button class="ghost" id="apiForget">Apagar a chave</button></div>
+      <p class="note" id="apiMsg" role="status"></p>
+      <div id="apiList"></div>
+     </details>
     </fieldset>
     <fieldset class="fs"><legend>Informações de apoio nos hinos</legend>
      <label class="chk"><input type="checkbox" data-s="cues">Mostrar quem canta e as repetições</label>
@@ -326,6 +333,9 @@
 <div class="toast" id="toast"></div>
 <script src="i18n.js"></script><script src="config.js"></script><script src="fundos/fundos.js"></script>
 <script src="data.js"></script>
+<script src="apibible.js"></script>
+<script>window.fumsData = window.fumsData || []; window.fums = window.fums || function () {window.fumsData.push(arguments)};</script>
+<script src="https://pkg.api.bible/fumsV3.min.js" async></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -101,7 +101,13 @@ const BV = {blivre: ['Bíblia Livre', 'BLIVRE', 'pt', 'CC BY 3.0 BR'], bpm: ['B�
   kjv: ['King James Version', 'KJV', 'en', 'Domínio público'], bsb: ['Berean Standard Bible', 'BSB', 'en', 'Domínio público']};
 const BIBLIAS = window.BIBLIAS = window.BIBLIAS || {};
 BIBLIAS.blivre = D.biblia;
-for (const r of UB) {BV[r.id] = [r.name, r.abbr, r.lang, 'Adicionada por você']; BIBLIAS[r.id] = r.books}
+const API = window.APIBIBLE, APITOK = {};  // Bíblias do api.bible: selos do FUMS por versão
+// Bíblia do api.bible baixada: só fica disponível enquanto o texto guardado está dentro dos 30 dias da licença
+function registrarApi(r) {
+  if (API.vencida(r.baixadoEm)) {delete BV[r.id]; delete BIBLIAS[r.id]; delete APITOK[r.id]; return}
+  BV[r.id] = [r.name, r.abbr, 'pt', r.credito]; BIBLIAS[r.id] = r.books; APITOK[r.id] = r.tokens;
+}
+for (const r of UB) {if (r.api) registrarApi(r); else {BV[r.id] = [r.name, r.abbr, r.lang, 'Adicionada por você']; BIBLIAS[r.id] = r.books}}
 let BIB = D.biblia;
 const prepBible = (books, lang) => books.forEach((b, i) => {b.ab = (lang === 'en' ? ABBR_EN : ABBR)[i]; b.key = norm(b.n.replace(/\s+/g, ''))});
 prepBible(BIB, 'pt');
@@ -139,7 +145,7 @@ function deckItem(d) {
 function chapterItem(bi, ci, vi = 0) {
   const b = BIB[bi], ref = b.n + ' ' + (ci + 1);
   return {key: `b:${bi}:${ci}`, kind: 'biblia', title: ref, label: 'Bíblia', sub: b.c[ci].length + ' versículos', bi, ci, start: vi,
-    slides: b.c[ci].map((t, i) => ({k: 'bible', text: t, num: i + 1, info: ['', ''], bot: ref + ':' + (i + 1) + (S.showVer ? ' · ' + BV[S.bible][1] : '')}))};
+    slides: b.c[ci].map((t, i) => ({k: 'bible', text: t, num: i + 1, info: ['', ''], bot: ref + ':' + (i + 1) + (APITOK[S.bible] ? ' · ' + BV[S.bible][3] : S.showVer ? ' · ' + BV[S.bible][1] : '')}))};  // versões do api.bible sempre mostram o crédito de copyright
 }
 function itemFromKey(key) {
   const [k, a, c, v] = key.split(':');
@@ -246,7 +252,14 @@ function nextTarget() {
   const it = nk && itemFromKey(nk);
   return it ? {item: it, idx: it.start || 0, fromQueue: true} : null;
 }
+// FUMS (exigência do api.bible): avisa quando um capítulo de uma versão do api.bible aparece na tela ou no telão
+let fumsUlt = '';
+function fumsVer(bi, ci, extra = '') {
+  const k = S.bible + ':' + bi + ':' + ci + extra; if (!APITOK[S.bible] || k === fumsUlt) return;
+  fumsUlt = k; API.reportarUso(API.seloDoCapitulo(APITOK[S.bible], bi, ci));
+}
 function show() {
+  if (mode === 'slide' && live?.item.kind === 'biblia') fumsVer(live.item.bi, live.item.ci, ':no-ar');
   const m = mode === 'slide' && !live ? 'wait' : mode;
   paint($('#live'), m, liveSlide());
   if (popup && !popup.closed) paint(popup.document.getElementById('st'), m, liveSlide());
@@ -299,7 +312,7 @@ function setMode(m) {if (live) live.end = false; mode = mode === m ? (live ? 'sl
 // ---------- área central ----------
 function openItem(key, keepScroll) {
   const it = itemFromKey(key); if (!it) return null;
-  cur = it; if (it.kind === 'biblia') bookSel = it.bi;
+  cur = it; if (it.kind === 'biblia') {bookSel = it.bi; fumsVer(it.bi, it.ci)}
   renderWork(); renderList();
   const sc = $('#work .slides');
   if (sc && !keepScroll) {  // sempre abre no topo (antes ficava rolado para baixo e parecia vazio)
@@ -799,10 +812,50 @@ async function importBible(file) {
   $('#ibName').value = $('#ibAbbr').value = ''; await useBible(id); toast(`${name} adicionada e selecionada`);
 }
 async function removeBible(id) {
-  if (!window.confirm(T(`Remover “${BV[id]?.[0]}” deste computador?`))) return;
+  if (!window.confirm(T(`Remover “${BV[id]?.[0] || UB.find(r => r.id === id)?.name}” deste computador?`))) return;
   await bibTx('readwrite', s => s.delete(id));
   if (S.bible === id) await useBible('blivre');
-  delete BV[id]; delete BIBLIAS[id]; renderSettings();
+  const i = UB.findIndex(r => r.id === id); if (i > -1) UB.splice(i, 1);
+  delete BV[id]; delete BIBLIAS[id]; delete APITOK[id]; renderSettings();
+}
+// ---- Bíblias do api.bible (ARA, NAA, NTLH…): chave grátis de cada igreja, texto baixado e renovado a cada 30 dias ----
+let apiKey = store.get('apikey', ''), apiVers = null, apiBusy = false;
+const apiSay = t => {const e = $('#apiMsg'); if (e) e.textContent = t};
+async function apiBaixar(apiId) {
+  if (apiBusy) return toast('Aguarde o download atual terminar.');
+  apiBusy = true; renderApi();
+  const sig = apiVers?.find(v => v.id === apiId)?.sigla || UB.find(r => r.apiId === apiId)?.abbr || '';
+  try {
+    const b = await API.baixar(apiKey, apiId, {nomesLivros: D.biblia.map(x => x.n), aoAndar: i => apiSay(`Baixando ${sig}: livro ${i + 1} de 66… (leva alguns minutos; pode continuar usando o programa)`)});
+    const id = 'a_' + apiId, rec = {id, api: true, apiId, name: b.nome, abbr: b.sigla, lang: 'pt', books: b.livros, credito: b.credito, copyright: b.copyright, tokens: b.tokens, baixadoEm: b.baixadoEm};
+    if (!await bibTx('readwrite', s => s.put(rec, id))) throw new Error('Não consegui guardar essa Bíblia neste navegador.');
+    const i = UB.findIndex(r => r.id === id); if (i > -1) UB[i] = rec; else UB.push(rec);
+    registrarApi(rec); apiSay(`${b.sigla} pronta. ${b.credito}`);
+    toast(`${b.sigla} baixada e pronta para usar`);
+  } catch (e) {apiSay(e.message); toast(e.message)}
+  apiBusy = false; renderSettings();
+}
+async function apiVersoes() {
+  if (!apiKey) return;
+  apiSay('Buscando as versões liberadas na sua conta…');
+  try {apiVers = await API.listarPortugues(apiKey); apiSay(apiVers.length ? '' : 'Sua conta não tem versões em português liberadas.')} catch (e) {apiVers = null; apiSay(e.message)}
+  renderApi();
+}
+function renderApi() {
+  const el = $('#apiList'); if (!el) return;
+  $('#apiKey').placeholder = apiKey ? 'Chave guardada (cole outra p/ trocar)' : 'Cole aqui a sua chave';
+  const recs = UB.filter(r => r.api), lista = [...(apiVers || []).map(v => ({id: v.id, sigla: v.sigla, nome: v.nome})), ...recs.filter(r => !apiVers?.some(v => v.id === r.apiId)).map(r => ({id: r.apiId, sigla: r.abbr, nome: r.name}))];
+  el.innerHTML = lista.map(v => {
+    const r = recs.find(x => x.apiId === v.id), d = r ? API.diasRestantes(r.baixadoEm) : null;
+    const st = !r ? '' : d < 0 ? `<small class="warn">vencida: renove com internet</small>` : `<small>baixada · vale por mais ${d} dia${d === 1 ? '' : 's'}</small>`;
+    return `<div class="ibrow"><span>${esc(v.sigla)} <small>${esc(v.nome)}</small> ${st}</span><span><button class="${r ? 'ghost' : ''}" data-apidl="${esc(v.id)}"${apiBusy || !apiKey ? ' disabled' : ''}>${r ? 'Renovar' : 'Baixar'}</button>${r ? `<button class="ghost" data-ibrm="${esc(r.id)}">Remover</button>` : ''}</span></div>`;
+  }).join('');
+}
+async function apiAuto() {  // ao abrir: renova sozinho o que está perto de vencer (se tiver chave e internet)
+  if (!apiKey || !navigator.onLine) return;
+  for (const r of UB.filter(x => x.api && API.precisaRenovar(x.baixadoEm))) {
+    if (apiBusy) break; toast(`Renovando ${r.abbr} (licença de 30 dias)…`); await apiBaixar(r.apiId);
+  }
 }
 const renderUserBibles = () => {
   const us = Object.keys(BV).filter(k => k.startsWith('u_'));
@@ -810,10 +863,10 @@ const renderUserBibles = () => {
 };
 function renderSettings() {
   $('#bibSel').innerHTML = Object.entries(BV).map(([k, v]) => `<option value="${k}">${v[0]} (${v[1]})</option>`).join('');
-  $('#bibCred').textContent = `Texto: ${BV[S.bible][0]} — ${BV[S.bible][3]}. ARA, NAA, NVI e NIV têm direitos autorais das editoras: para usá-las, adicione o arquivo da sua versão (mais abaixo).`;
+  $('#bibCred').textContent = `Texto: ${BV[S.bible][0]} — ${BV[S.bible][3]}. ARA, NAA e NTLH podem ser baixadas com a sua chave do api.bible (mais abaixo); NVI e outras com direitos autorais, só adicionando o arquivo da sua versão.`;
   $$('#mSet [data-s]').forEach(el => {const k = el.dataset.s; if (document.activeElement === el) return; el.type === 'checkbox' ? el.checked = !!S[k] : el.value = S[k]});
   $('#dimv').textContent = S.bgDim + '%'; $('#sizev').textContent = S.size + '%'; $('#sizebv').textContent = S.sizeBible + '%'; $('#sizedv').textContent = S.sizeDeck + '%';
-  fillDisplays(); renderUserBibles();
+  fillDisplays(); renderUserBibles(); renderApi();
   $('#langs').innerHTML = [['pt', 'Português'], ['en', 'English']].map(([k, n]) => `<button data-lang="${k}" class="${S.lang === k ? 'on' : ''}">${n}</button>`).join('');
   $('#uiModes').innerHTML = [['dark', 'Escuro'], ['light', 'Claro']].map(([k, n]) => `<button data-uimode="${k}" class="${S.uiMode === k ? 'on' : ''}">${n}</button>`).join('');
   $('#uiColors').innerHTML = Object.entries(UICOLORS).map(([k, [n, c]]) => `<button data-uicolor="${k}" class="${S.uiColor === k ? 'on' : ''}" style="background:${c}">${n}</button>`).join('');
@@ -1039,6 +1092,18 @@ async function checkWeb(manual) {
 $('#ibPick').onclick = () => $('#ibFile').click();
 $('#ibFile').onchange = e => {const f = e.target.files[0]; e.target.value = ''; if (f) importBible(f)};
 $('#ibList').addEventListener('click', e => {const k = e.target.closest('[data-ibrm]')?.dataset.ibrm; if (k) removeBible(k)});
+$('#apiList').addEventListener('click', e => {
+  const rm = e.target.closest('[data-ibrm]')?.dataset.ibrm, dl = e.target.closest('[data-apidl]')?.dataset.apidl;
+  if (rm) removeBible(rm); else if (dl) apiBaixar(dl);
+});
+$('#apiSave').onclick = async () => {
+  const v = $('#apiKey').value.trim();
+  if (v) {if (!/^[\w-]{16,64}$/.test(v)) return apiSay('Essa chave parece incompleta. Copie-a de novo no painel do api.bible.'); apiKey = v; store.set('apikey', v); $('#apiKey').value = ''}
+  if (!apiKey) return apiSay('Cole a sua chave do api.bible no campo acima.');
+  await apiVersoes();
+};
+$('#apiForget').onclick = () => {apiKey = ''; apiVers = null; store.set('apikey', ''); apiSay('Chave apagada deste computador. As Bíblias já baixadas continuam até vencer.'); renderApi()};
+$('#apiBox').addEventListener('toggle', () => {if ($('#apiBox').open && apiKey && !apiVers) apiVersoes()});
 $('#bUpd').onclick = () => IS_APP ? window.desktop.checkUpdate() : checkWeb(true);
 if (IS_APP) {window.desktop.onUpdate(showUpd); window.desktop.onUpdateMenu?.(() => window.desktop.checkUpdate()); window.desktop.setTelaoDisplay?.(S.telaoDisp || 'auto')}
 else {setTimeout(checkWeb, 15000); setInterval(checkWeb, 20 * 60 * 1000); document.addEventListener('visibilitychange', () => {if (!document.hidden) checkWeb()})}
@@ -1047,6 +1112,7 @@ else {setTimeout(checkWeb, 15000); setInterval(checkWeb, 20 * 60 * 1000); docume
 if (!D.hinos.length) toast('Arquivo data.js não encontrado.');
 if (S.bible !== 'blivre') await useBible(S.bible);
 applyUI(); renderMeetings(); setTab('hinos'); renderWork(); show();
+setTimeout(apiAuto, 4000);
 I18N.start();
 document.fonts?.ready.then(() => show());
 })();
