@@ -7,7 +7,7 @@ document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR';
 
 const EN = {
   'Projetor de Reuniões': 'Meeting Projector', 'Telão desconectado': 'Screen not connected', 'Telão conectado': 'Screen connected', 'Baixar app': 'Download app',
-  'Personalizar': 'Customize', 'Abrir telão': 'Open screen', 'Tela cheia': 'Full screen', 'Hinário': 'Hymnal', 'Louvores': 'Praise', 'Novos': 'New', 'Slides': 'Slides',
+  'Configurações': 'Settings', 'Configurações e personalização': 'Settings and customization', 'Configurações e personalização: igreja, aparência e telão': 'Settings and customization: church, appearance and screen', 'Referência e crédito (embaixo da letra):': 'Reference and credit (below the text):', 'Personalizar': 'Customize', 'Abrir telão': 'Open screen', 'Tela cheia': 'Full screen', 'Hinário': 'Hymnal', 'Louvores': 'Praise', 'Novos': 'New', 'Slides': 'Slides',
   'Bíblia': 'Bible', 'Ver o que está no ar': 'Go to what is on air', 'Ordem da reunião': 'Meeting order', 'Na ordem da reunião': 'In the meeting order',
   'Projetar do início': 'Project from the start', 'No ar': 'On air', 'NO AR': 'ON AIR', 'Anterior': 'Previous', 'Próximo': 'Next', 'Tela preta': 'Black screen',
   'Sem texto': 'No text', 'Espera': 'Waiting', 'Limpar': 'Clear', 'Tipo de reunião…': 'Meeting type…', 'Tipo de reunião': 'Meeting type',

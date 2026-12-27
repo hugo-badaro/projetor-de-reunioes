@@ -49,7 +49,7 @@
   <span class="pill" id="pill" title="Situação da janela do telão"><i></i><span>Telão desconectado</span></span>
   <button id="bDown" class="ghost" hidden><svg class="i"><use href="#i-download"/></svg>Baixar app</button>
   <button id="bHelp" class="ghost icon" title="Ajuda e atalhos (?)"><svg class="i"><use href="#i-help"/></svg></button>
-  <button id="bSet" title="Personalizar igreja, aparência e telão"><svg class="i"><use href="#i-gear"/></svg>Personalizar</button>
+  <button id="bSet" title="Configurações e personalização: igreja, aparência e telão"><svg class="i"><use href="#i-gear"/></svg>Configurações</button>
   <button id="bWin" title="Abre o telão no projetor, em tela cheia (tecla T)"><svg class="i"><use href="#i-monitor"/></svg>Abrir telão</button>
   <button id="bFull" class="pri" title="Usa esta mesma tela como telão (tecla F)"><svg class="i"><use href="#i-max"/></svg>Projetar aqui</button>
  </header>
@@ -93,8 +93,8 @@
 </div>
 
 <!-- Personalizar -->
-<div class="modal" id="mSet"><div class="dlg wide" role="dialog" aria-label="Personalizar">
- <header><h2>Personalizar</h2><button class="ghost icon" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
+<div class="modal" id="mSet"><div class="dlg wide" role="dialog" aria-label="Configurações e personalização">
+ <header><h2>Configurações e personalização</h2><button class="ghost icon" data-close aria-label="Fechar"><svg class="i"><use href="#i-x"/></svg></button></header>
  <div class="setwrap">
   <nav class="setnav" id="setnav">
    <button data-sec="igreja" class="on">Igreja</button><button data-sec="app">Aparência do app</button><button data-sec="telao">Fundos e imagens</button><button data-sec="letras">Letras no telão</button><button data-sec="espera">Tela de espera</button><button data-sec="backup">Cópia de segurança</button><button data-sec="sobre">Sobre a plataforma</button>
@@ -147,7 +147,8 @@
      <label>Hinos e louvores: <span id="sizev"></span><input type="range" data-s="size" min="20" max="130"></label>
      <label>Bíblia: <span id="sizebv"></span><input type="range" data-s="sizeBible" min="20" max="150"></label>
      <label>Slides próprios: <span id="sizedv"></span><input type="range" data-s="sizeDeck" min="20" max="150"></label>
-     <p class="note">100% é o maior tamanho que ainda cabe inteiro na tela. Diminua para deixar a letra menor (mínimo 20%).</p>
+     <label>Referência e crédito (embaixo da letra): <span id="sizerv"></span><input type="range" data-s="sizeRef" min="30" max="120"></label>
+     <p class="note">100% é o maior tamanho que ainda cabe inteiro na tela. Diminua para deixar a letra menor (mínimo 20%). A referência (ex.: João 3:16 · ARA) e o crédito da versão nunca ficam maiores que 60% da letra, para não tirar o foco.</p>
     </fieldset>
     <fieldset class="fs"><legend>Estilo</legend>
      <label>Espessura da letra<select data-s="weight"><option value="500">Normal</option><option value="650">Seminegrito (recomendado)</option><option value="780">Negrito</option></select></label>
@@ -166,7 +167,7 @@
       <div id="ibList"></div>
      </details>
      <details class="ib" id="apiBox"><summary>Bíblias do api.bible (ARA, NAA, NTLH e outras)</summary>
-      <p class="note">Versões com direitos autorais liberadas de graça pelo api.bible para uso sem fins comerciais. Cada igreja usa uma chave gratuita. Como pegar a sua, em 2 minutos: 1) abra api.bible e crie uma conta grátis; 2) no painel, crie um app (plano Starter, uso não comercial) e copie a "API Key"; 3) cole a chave no campo abaixo e toque em "Salvar e ver as versões". Se preferir, peça a chave ao Auditório Evangélico, que passa em particular. A chave fica só neste computador e não entra na cópia de segurança. O texto baixado vale por 30 dias e é renovado sozinho quando houver internet; baixar uma versão usa cerca de 270 chamadas do limite mensal da sua conta.</p>
+      <p class="note">Versões com direitos autorais liberadas de graça pelo api.bible para uso sem fins comerciais. Cada igreja usa uma chave gratuita. Como pegar a sua, em 2 minutos: 1) abra api.bible e crie uma conta grátis; 2) no painel, crie um app (plano Starter, uso não comercial) e copie a "API Key"; 3) cole a chave no campo abaixo e toque em "Salvar e ver as versões". Se preferir, peça ao Auditório Evangélico: eles mandam em particular um link de convite, e basta abri-lo (no site) ou colá-lo no campo abaixo (no aplicativo) para a chave ser aceita e as Bíblias começarem a baixar. A chave fica só neste computador e não entra na cópia de segurança. O texto baixado vale por 30 dias e é renovado sozinho quando houver internet; baixar uma versão usa cerca de 270 chamadas do limite mensal da sua conta.</p>
       <div class="ibform"><label>Chave do api.bible<input id="apiKey" type="password" autocomplete="off" spellcheck="false"></label></div>
       <div class="chips"><button id="apiSave">Salvar e ver as versões</button><button class="ghost" id="apiForget">Apagar a chave</button></div>
       <p class="note">Ao salvar a chave, todas as versões liberadas na sua conta são baixadas sozinhas, uma depois da outra (cerca de 4 minutos cada; as principais primeiro). Se o plano não permitir alguma, ela é pulada e o aviso aparece aqui. Todas juntas usam cerca de 2.200 das 5.000 chamadas mensais do plano gratuito.</p>

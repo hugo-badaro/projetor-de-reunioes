@@ -73,7 +73,7 @@ const DEF = {
   meetings: 'Reunião de pregação do Evangelho\nReunião de estudo da Palavra\nReunião de oração\nCeia do Senhor\nEscola bíblica\nReunião de jovens', meeting: '',
   uiMode: 'dark', uiColor: 'azul', uiFont: 'manrope',
   theme: 'azul', img: {}, logo: '', bgDim: 45,
-  font: 'montserrat', weight: 650, size: 100, sizeBible: 100, sizeDeck: 100, upper: false, showInfo: true,
+  font: 'montserrat', weight: 650, size: 100, sizeBible: 100, sizeDeck: 100, sizeRef: 70, upper: false, showInfo: true,
   bible: 'blivre', wj: true, showVer: false, cues: true, ital: true, stanza: true, telaoDisp: 'auto', appSym: 'templo', lang: 'pt',
   waitTitle: '', waitText: 'Vinde a mim, todos os que estais cansados e sobrecarregados, e eu vos aliviarei.', waitRef: 'Mateus 11:28', symbol: 'templo', showMeeting: true
 };
@@ -235,12 +235,15 @@ function fit(st) {  // maior fonte em que o texto cabe inteiro
   const W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const Hb = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const f = k === 'bible' ? S.sizeBible : k === 'deck' ? S.sizeDeck : S.size;
+  const bot = st.querySelector('.s-bot'), refPx = H * .046 * (S.sizeRef ?? 70) / 100;  // referência/crédito embaixo
+  if (bot) bot.style.fontSize = refPx + 'px';
   let lo = H * .006, hi = H * (k === 'deck' && t.classList.contains('d') ? .11 : .16) * f / 100;
   for (let i = 0; i < 14; i++) {
     const m = (lo + hi) / 2; t.style.fontSize = m + 'px';
     (t.scrollHeight <= Hb + 1 && t.scrollWidth <= W + 1) ? lo = m : hi = m;
   }
   t.style.fontSize = lo + 'px';
+  if (bot) bot.style.fontSize = Math.min(refPx, lo * .6) + 'px';  // nunca maior que 60% da letra, para não tirar o foco
 }
 const liveSlide = () => live ? live.item.slides[live.idx] : null;
 function nextTarget() {
@@ -876,7 +879,7 @@ function renderSettings() {
   $('#bibSel').innerHTML = Object.entries(BV).map(([k, v]) => `<option value="${k}">${v[0]} (${v[1]})</option>`).join('');
   $('#bibCred').textContent = `Texto: ${BV[S.bible][0]} — ${BV[S.bible][3]}. ARA, NAA e NTLH podem ser baixadas com a sua chave do api.bible (mais abaixo); NVI e outras com direitos autorais, só adicionando o arquivo da sua versão.`;
   $$('#mSet [data-s]').forEach(el => {const k = el.dataset.s; if (document.activeElement === el) return; el.type === 'checkbox' ? el.checked = !!S[k] : el.value = S[k]});
-  $('#dimv').textContent = S.bgDim + '%'; $('#sizev').textContent = S.size + '%'; $('#sizebv').textContent = S.sizeBible + '%'; $('#sizedv').textContent = S.sizeDeck + '%';
+  $('#dimv').textContent = S.bgDim + '%'; $('#sizev').textContent = S.size + '%'; $('#sizebv').textContent = S.sizeBible + '%'; $('#sizedv').textContent = S.sizeDeck + '%'; $('#sizerv').textContent = (S.sizeRef ?? 70) + '%';
   fillDisplays(); renderUserBibles(); renderApi();
   $('#langs').innerHTML = [['pt', 'Português'], ['en', 'English']].map(([k, n]) => `<button data-lang="${k}" class="${S.lang === k ? 'on' : ''}">${n}</button>`).join('');
   $('#uiModes').innerHTML = [['dark', 'Escuro'], ['light', 'Claro']].map(([k, n]) => `<button data-uimode="${k}" class="${S.uiMode === k ? 'on' : ''}">${n}</button>`).join('');
@@ -1110,7 +1113,7 @@ $('#apiList').addEventListener('click', e => {
   if (rm) removeBible(rm); else if (dl) apiBaixar(dl);
 });
 $('#apiSave').onclick = async () => {
-  const v = $('#apiKey').value.trim();
+  const v = ($('#apiKey').value.match(/chave=([\w-]+)/)?.[1] || $('#apiKey').value).trim();  // aceita a chave pura ou o link de convite inteiro
   if (v) {if (!/^[\w-]{16,64}$/.test(v)) return apiSay('Essa chave parece incompleta. Copie-a de novo no painel do api.bible.'); apiKey = v; store.set('apikey', v); $('#apiKey').value = ''}
   if (!apiKey) return apiSay('Cole a sua chave do api.bible no campo acima.');
   await apiVersoes();
@@ -1130,7 +1133,13 @@ else {setTimeout(checkWeb, 15000); setInterval(checkWeb, 20 * 60 * 1000); docume
 if (!D.hinos.length) toast('Arquivo data.js não encontrado.');
 if (S.bible !== 'blivre') await useBible(S.bible);
 applyUI(); renderMeetings(); setTab('hinos'); renderWork(); show();
-setTimeout(apiAuto, 4000);
+// link de convite: site/#chave=XXXX preenche a chave sozinho (o trecho depois do # nunca vai para o servidor) e é apagado do endereço
+const convite = /[#&]chave=([\w-]{16,64})/.exec(location.hash)?.[1];
+if (convite) {
+  apiKey = convite; store.set('apikey', convite); history.replaceState(null, '', location.pathname + location.search);
+  toast('Chave recebida. Baixando as Bíblias do api.bible… (veja em Configurações › Letras no telão)');
+  setTimeout(async () => {await apiVersoes(); if (apiVers) apiAutoBaixar()}, 1500);
+} else setTimeout(apiAuto, 4000);
 I18N.start();
 document.fonts?.ready.then(() => show());
 })();
