@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('desktop', {
   setTelaoDisplay: id => ipcRenderer.send('telao-display', id),
   onUpdate: cb => ipcRenderer.on('upd', (e, o) => cb(o)),
   onUpdateMenu: cb => ipcRenderer.on('upd-menu', () => cb()),
+  setAwake: on => ipcRenderer.send('awake', !!on),
   checkUpdate: () => ipcRenderer.send('upd-check'),
   downloadUpdate: () => ipcRenderer.send('upd-download'),
   installUpdate: () => ipcRenderer.send('upd-install')

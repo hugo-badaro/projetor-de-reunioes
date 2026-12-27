@@ -1,6 +1,6 @@
 // Contatos que recebem sugestões de músicas e pedidos de ajuste, e endereço dos downloads.
 window.CONFIG = {
-  version: '1.8.1',
+  version: '1.9.0',
   suggest: {
     whatsapp: '5592994337438',          // só números, com DDI e DDD (vazio = esconde o botão)
     whatsappLabel: '(92) 99433-7438',

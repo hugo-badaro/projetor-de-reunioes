@@ -1,6 +1,7 @@
 // App de computador (Windows e Mac): abre o painel, põe o telão em tela cheia no projetor e se atualiza sozinho.
-const {app, BrowserWindow, Menu, screen, shell, ipcMain} = require('electron');
+const {app, BrowserWindow, Menu, screen, shell, ipcMain, powerSaveBlocker} = require('electron');
 const path = require('path');
+const fs = require('fs');
 
 const SAFE = /^(https:|mailto:)/;
 const DOWNLOADS = 'https://github.com/hugo-badaro/projetor-de-reunioes/releases/latest/download/';
@@ -80,26 +81,42 @@ function createWindow() {
 }
 
 // ---------- atualização dentro do aplicativo ----------
-let updater = null;
+let updater = null, updInfo = null, updBusy = false;
 try {updater = require('electron-updater').autoUpdater} catch {}
+// registro da atualização (para descobrir o motivo se algo falhar): %APPDATA%/Projetor de Reuniões/atualizacao.log
+const logUpd = (...a) => {try {fs.appendFileSync(path.join(app.getPath('userData'), 'atualizacao.log'), new Date().toISOString() + ' ' + a.map(x => (x && x.stack) || String(x)).join(' ') + '\n')} catch {}};
+// mantém a tela do computador e do projetor ligadas (sem protetor de tela) enquanto o app estiver aberto
+let awakeId = null;
+const setAwake = on => {if (on && awakeId === null) awakeId = powerSaveBlocker.start('prevent-display-sleep'); else if (!on && awakeId !== null) {powerSaveBlocker.stop(awakeId); awakeId = null}};
+ipcMain.on('awake', (e, on) => setAwake(!!on));
 const sendUpd = o => {if (win && !win.isDestroyed()) win.webContents.send('upd', o)};
 function setupUpdater() {
   if (!updater || !app.isPackaged) return;
-  updater.autoDownload = false; updater.autoInstallOnAppQuit = true; updater.logger = null;
-  updater.on('update-available', i => sendUpd({s: 'available', v: i.version, mac: process.platform === 'darwin'}));
+  updater.autoDownload = false; updater.autoInstallOnAppQuit = true; updater.logger = {info: (...a) => logUpd('info', ...a), warn: (...a) => logUpd('warn', ...a), error: (...a) => logUpd('error', ...a), debug: () => {}};
+  updater.on('update-available', i => {updInfo = i; logUpd('nova versão', i.version)}); updater.on('update-available', i => sendUpd({s: 'available', v: i.version, mac: process.platform === 'darwin'}));
   updater.on('update-not-available', () => {if (manualCheck) sendUpd({s: 'none'}); manualCheck = false});
   updater.on('download-progress', p => sendUpd({s: 'downloading', pct: Math.round(p.percent)}));
-  updater.on('update-downloaded', i => sendUpd({s: 'ready', v: i.version}));
-  updater.on('error', e => {if (manualCheck) sendUpd({s: 'error', msg: String(e?.message || e).slice(0, 140)}); manualCheck = false});
+  updater.on('update-downloaded', i => {updBusy = false; sendUpd({s: 'ready', v: i.version})});
+  updater.on('error', e => {logUpd('erro', e); if (manualCheck || updBusy) sendUpd({s: 'error', msg: String(e?.message || e).slice(0, 140)}); manualCheck = false; updBusy = false});
   setTimeout(check, 10000); setInterval(check, 3600 * 1000);
 }
 const check = () => updater.checkForUpdates().catch(() => {});
 ipcMain.on('upd-check', () => {manualCheck = true; if (updater && app.isPackaged) check(); else sendUpd({s: 'none', dev: true})});
 ipcMain.on('upd-download', () => {
   if (process.platform === 'darwin') shell.openExternal(DOWNLOADS + 'Projetor-de-Reunioes-Mac.dmg');  // sem assinatura da Apple o Mac não instala sozinho
-  else updater?.downloadUpdate().catch(e => sendUpd({s: 'error', msg: String(e?.message || e).slice(0, 140)}));
+  else (async () => {  // se o app não guardou a busca anterior, busca de novo antes de baixar
+    try {
+      updBusy = true; sendUpd({s: 'downloading', pct: 0});
+      if (!updInfo) await updater.checkForUpdates();
+      await updater.downloadUpdate();
+    } catch (e) {updBusy = false; logUpd('erro ao baixar', e); sendUpd({s: 'error', msg: String(e?.message || e).slice(0, 140)})}
+  })();
 });
-ipcMain.on('upd-install', () => updater?.quitAndInstall(true, true));
+ipcMain.on('upd-install', () => {  // fecha todas as janelas (inclusive o telão) e instala; o app reabre sozinho
+  logUpd('instalando');
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.removeAllListeners('close');
+  setImmediate(() => updater?.quitAndInstall(false, true));
+});
 
 // ---------- ponte com o painel ----------
 ipcMain.on('open-external', (e, url) => {if (typeof url === 'string' && SAFE.test(url)) shell.openExternal(url)});
@@ -125,7 +142,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => {if (win) {if (win.isMinimized()) win.restore(); win.focus()}});
   app.whenReady().then(() => {
-    createWindow(); setupUpdater();
+    createWindow(); setupUpdater(); setAwake(true);
     for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, () => placeTelao());
   });
   app.on('activate', () => {if (!win) createWindow()});

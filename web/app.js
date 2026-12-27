@@ -41,7 +41,7 @@ function imgPut(data, id = uid('i')) {
   else toast('Este navegador não guarda fotos: elas somem ao fechar.');
   return id;
 }
-const imgURL = id => !id ? '' : id.startsWith('fundos/') ? id : IMG.get(id) || '';  // fundos/ = foto da galeria que vem com o app
+const imgURL = id => !id ? '' : id.startsWith('fundos/') || id.startsWith('estudo-img/') ? id : IMG.get(id) || '';  // fundos/ = foto da galeria que vem com o app
 const FUNDOS = window.FUNDOS || [];
 let galTo = 'wait';
 
@@ -73,7 +73,7 @@ const DEF = {
   meetings: 'Reunião de pregação do Evangelho\nReunião de estudo da Palavra\nReunião de oração\nCeia do Senhor\nEscola bíblica\nReunião de jovens', meeting: '',
   uiMode: 'dark', uiColor: 'azul', uiFont: 'manrope',
   theme: 'azul', img: {}, logo: '', bgDim: 45,
-  font: 'montserrat', weight: 650, size: 100, sizeBible: 100, sizeDeck: 100, sizeRef: 70, upper: false, showInfo: true,
+  font: 'montserrat', weight: 650, size: 100, sizeBible: 100, sizeDeck: 100, sizeRef: 70, awake: true, upper: false, showInfo: true,
   bible: 'blivre', wj: true, showVer: false, cues: true, ital: true, stanza: true, telaoDisp: 'auto', appSym: 'templo', lang: 'pt',
   waitTitle: '', waitText: 'Vinde a mim, todos os que estais cansados e sobrecarregados, e eu vos aliviarei.', waitRef: 'Mateus 11:28', symbol: 'templo', showMeeting: true
 };
@@ -149,6 +149,7 @@ function chapterItem(bi, ci, vi = 0) {
 function itemFromKey(key) {
   const [k, a, c, v] = key.split(':');
   if (k === 'b') return BIB[+a]?.c[+c] ? chapterItem(+a, +c, +v || 0) : null;
+  if (k === 'estudo') return window.ESTUDO?.[+a] ? estudoItem(+a) : null;
   if (k === 'conteudos') {const d = decks.find(x => x.id === a); return d && d.slides.length ? deckItem(d) : null}
   const h = songs[k]?.find(x => x.id === a);
   return h ? songItem(k, h) : null;
@@ -357,14 +358,25 @@ function renderWork() {
   show();
 }
 // estudo do livro (autor, contexto, Cristo no livro, ligações, pregação) e profecias sobre Cristo ligadas ao livro aberto
+const ESTR = [['Autor e data', 'a'], ['Contexto histórico', 'c'], ['Objetivo e temas', 'o'], ['Cristo no livro e profecias', 'x'], ['Ligações com outros livros', 'l'], ['Apoio para pregação e ensino', 'p']];
+const estudoPf = bi => {const re = new RegExp(`(^|[ ;])${ABBR[bi]} `); return (window.PROFECIAS || []).filter(p => re.test(p[1]) || re.test(p[2]))};
+const estudoImgs = bi => {const EI = window.ESTUDO_IMG; return (EI?.livro[bi] || []).map(k => EI.img[k]).filter(Boolean)};
+// o estudo vira uma sequência de slides para o telão: 6 seções, depois os mapas/fotos (com crédito) e as profecias
+function estudoItem(bi) {
+  const e = window.ESTUDO?.[bi], nm = BIB[bi].n, sl = [], base = {k: 'deck', info: ['', ''], bot: ''};
+  ESTR.forEach(([t, k]) => sl.push({...base, layout: 'texto', title: `${nm} · ${T(t)}`, text: e[k], img: ''}));
+  for (const i of estudoImgs(bi)) sl.push({...base, layout: 'imagem', title: `${i.t} · ${i.c} · ${i.l}`, text: '', img: 'estudo-img/' + i.f});
+  const pf = estudoPf(bi);
+  for (let j = 0; j < pf.length; j += 3) sl.push({...base, layout: 'texto', title: `${nm} · ${T('Profecias sobre Cristo')}`, text: pf.slice(j, j + 3).map(p => `${p[0]}\n${T('Anunciado em')} ${p[1]} · ${T('cumprido em')} ${p[2]}`).join('\n\n'), img: ''});
+  return {key: 'estudo:' + bi, kind: 'conteudos', title: `${T('Estudo')}: ${nm}`, label: T('Estudo do livro'), sub: sl.length + ' ' + T('telas'), slides: sl};
+}
+// estudo do livro (autor, contexto, Cristo no livro, ligações, pregação) e profecias sobre Cristo ligadas ao livro aberto; tudo pode ir ao telão
 function estudoHTML(it) {
   const e = it.kind === 'biblia' && window.ESTUDO?.[it.bi]; if (!e) return '';
-  const ab = ABBR[it.bi], re = new RegExp(`(^|[ ;])${ab} `);
-  const pf = (window.PROFECIAS || []).filter(p => re.test(p[1]) || re.test(p[2]));
-  const R = [['Autor e data', e.a], ['Contexto histórico', e.c], ['Objetivo e temas', e.o], ['Cristo no livro e profecias', e.x], ['Ligações com outros livros', e.l], ['Apoio para pregação e ensino', e.p]];
-  const EI = window.ESTUDO_IMG, ims = (EI?.livro[it.bi] || []).map(k => EI.img[k]).filter(Boolean);
-  const figs = ims.length ? `<h4>${T('Mapas e fotos')}</h4><div class="figs">${ims.map(i => `<figure><img loading="lazy" src="estudo-img/${esc(i.f)}" alt="${esc(i.t)}" data-lb="${esc(i.f)}" title="${T('Clique para ampliar')}"><figcaption><b>${esc(i.t)}</b><span>${esc(i.c)} · ${esc(i.l)} · <a href="${esc(i.u)}" data-ext="1">${esc(i.s || 'Wikimedia Commons')}</a></span></figcaption></figure>`).join('')}</div>` : '';
-  return `<details class="est"><summary>${ic('book')}${T('Estudo do livro')}</summary><dl>${R.map(([k, v]) => `<dt>${T(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${figs}${pf.length ? `<h4>${T('Profecias sobre Cristo ligadas a este livro')}</h4><ul class="prof">${pf.map(p => `<li><b>${esc(p[0])}</b><span>${T('Anunciado em')} ${esc(p[1])} · ${T('cumprido em')} ${esc(p[2])}</span></li>`).join('')}</ul>` : ''}<p class="note">${T('Texto de apoio do projeto. Confira sempre na Bíblia; datas e autoria têm variações entre os estudiosos.')}</p></details>`;
+  const pj = (i, t) => `<button class="pj" data-pj="${i}" title="${T('Projetar no telão')}">${ic('play')}${T(t || 'Projetar')}</button>`;
+  const pf = estudoPf(it.bi), ims = estudoImgs(it.bi);
+  const figs = ims.length ? `<h4>${T('Mapas e fotos')}</h4><div class="figs">${ims.map((i, n) => `<figure><img loading="lazy" src="estudo-img/${esc(i.f)}" alt="${esc(i.t)}" data-lb="${esc(i.f)}" title="${T('Clique para ampliar')}"><figcaption><b>${esc(i.t)}</b><span>${esc(i.c)} · ${esc(i.l)} · <a href="${esc(i.u)}" data-ext="1">${esc(i.s || 'Wikimedia Commons')}</a></span>${pj(6 + n)}</figcaption></figure>`).join('')}</div>` : '';
+  return `<details class="est"><summary>${ic('book')}${T('Estudo do livro')}</summary><div class="estbar">${pj(0, 'Projetar o estudo desde o início')}</div><dl>${ESTR.map(([k, f], i) => `<dt>${T(k)} ${pj(i)}</dt><dd>${esc(e[f])}</dd>`).join('')}</dl>${figs}${pf.length ? `<h4>${T('Profecias sobre Cristo ligadas a este livro')} ${pj(6 + ims.length)}</h4><ul class="prof">${pf.map(p => `<li><b>${esc(p[0])}</b><span>${T('Anunciado em')} ${esc(p[1])} · ${T('cumprido em')} ${esc(p[2])}</span></li>`).join('')}</ul>` : ''}<p class="note">${T('Texto de apoio do projeto. Confira sempre na Bíblia; datas e autoria têm variações entre os estudiosos.')}</p></details>`;
 }
 // links para ouvir a melodia do hino (gravações do site Hinos e Cânticos e vídeos do YouTube); só apontamos, nada é copiado
 function melHTML(it) {
@@ -376,6 +388,7 @@ function melHTML(it) {
   return `<div class="mel"><b>${T('Não sabe a melodia?')}</b> ${L.map(([t, u]) => `<a href="${esc(u)}" data-ext="1" title="${esc(u)}">${t}</a>`).join('')}</div>`;
 }
 $('#work').addEventListener('click', e => {
+  const pj = e.target.closest('[data-pj]'); if (pj && cur?.kind === 'biblia') {e.preventDefault(); return project(estudoItem(cur.bi), +pj.dataset.pj)}
   const x = e.target.closest('a[data-ext]'); if (x) {e.preventDefault(); return openLink(x.href)}
   const lb = e.target.closest('img[data-lb]'); if (lb) {  // amplia o mapa/foto; clique ou Esc fecha
     const d = document.createElement('div'); d.className = 'lb'; d.innerHTML = `<img src="${lb.src}" alt="${esc(lb.alt)}"><p>${esc(lb.alt)}</p>`;
@@ -927,7 +940,19 @@ function renderSettings() {
   paint($('#pvText'), 'slide', {k: 'song', text: 'Cantarei a linda história\nDe Jesus, meu Salvador;\nCantarei na Sua glória\nCom os santos, com fervor.', info: ['2 · Cantarei a linda história', '1/7'], bot: ''});
   paint($('#pvBible'), 'slide', {k: 'bible', text: 'Porque Deus amou ao mundo de tal maneira, que deu o seu Filho unigênito; para que todo aquele que nele crê não pereça, mas tenha a vida eterna.', bot: 'João 3:16', info: ['', '']});
 }
-function applyS() {saveS(); applyUI(); renderSettings(); renderMeetings(); show()}
+// mantém a tela ligada (sem descanso de tela do computador ou do projetor) enquanto a plataforma estiver aberta
+let wakeSentinel = null;
+async function applyAwake() {
+  const on = S.awake !== false;
+  if (IS_APP) return window.desktop.setAwake?.(on);
+  try {
+    if (on) {if (!wakeSentinel || wakeSentinel.released) wakeSentinel = await navigator.wakeLock?.request('screen')}
+    else {await wakeSentinel?.release(); wakeSentinel = null}
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => {if (!document.hidden) applyAwake()});
+document.addEventListener('click', () => applyAwake(), {once: true});
+function applyS() {saveS(); applyUI(); renderSettings(); renderMeetings(); show(); applyAwake()}
 $('#mSet').addEventListener('input', e => {
   const el = e.target.closest('[data-s]'); if (!el) return;
   if (el.dataset.s === 'bible') return useBible(el.value);
@@ -1017,6 +1042,8 @@ function openTelao() {
     #hint kbd{font:inherit;padding:.2vh 1vh;border:1px solid #fff7;border-radius:.8vh}#hint.off{opacity:0;pointer-events:none}html.full #hint,html:fullscreen #hint{display:none}</style></head>
     <body><div id="st"></div><div id="hint">${esc(T('Clique aqui para a tela cheia'))} <kbd>F</kbd></div></body></html>`);
   d.close();
+  const popWake = async () => {try {if (S.awake !== false && !d.hidden) await p.navigator.wakeLock.request('screen')} catch {}};  // o telão também não deixa a tela descansar
+  popWake(); d.addEventListener('visibilitychange', popWake);
   const full = () => !!d.fullscreenElement || (p.outerWidth >= p.screen.width - 2 && p.outerHeight >= p.screen.height - 2);
   const toggleFs = () => IS_APP ? window.desktop.telao('fs')
     : Promise.resolve().then(() => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {});
@@ -1116,12 +1143,23 @@ function showUpd(o) {
   $('#updNo').hidden = o.s === 'downloading'; updBar.hidden = false;
 }
 $('#updAct').onclick = () => {
-  if (updAct === 'download') window.desktop.downloadUpdate();
+  if (updAct === 'download') {showUpd({s: 'downloading', pct: 0}); window.desktop.downloadUpdate()}
   else if (updAct === 'install') window.desktop.installUpdate();
-  else if (updAct === 'reload') location.reload();
+  else if (updAct === 'reload') hardReload();
   else if (updAct === 'manual') openLink(/Mac/i.test(navigator.platform) ? C.downloads.mac : C.downloads.win);
 };
 $('#updNo').onclick = () => {updBar.hidden = true};
+// "Atualizar agora" na versão online: apaga o que ficou guardado (cache do navegador e do aplicativo web) e recarrega do zero
+async function hardReload() {
+  $('#updTxt').textContent = T('Atualizando…'); $('#updAct').hidden = true;
+  try {
+    for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister();
+    for (const k of (await window.caches?.keys?.()) || []) await window.caches.delete(k);
+    const files = ['index.html', 'style.css', 'stage.css', 'app.js', 'config.js', 'data.js', 'melodias.js', 'estudo.js', 'estudo-img.js', 'i18n.js', 'apibible.js', 'fundos/fundos.js', 'sw.js'];
+    await Promise.all(files.map(f => fetch(f, {cache: 'reload'}).catch(() => {})));
+  } catch {}
+  location.reload();
+}
 const newer = (a, b) => {const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false};
 async function checkWeb(manual) {
   if (!/^https?:$/.test(location.protocol)) return manual && showUpd({s: 'none', dev: true});
@@ -1158,6 +1196,7 @@ else {setTimeout(checkWeb, 15000); setInterval(checkWeb, 20 * 60 * 1000); docume
 if (!D.hinos.length) toast('Arquivo data.js não encontrado.');
 if (S.bible !== 'blivre') await useBible(S.bible);
 applyUI(); renderMeetings(); setTab('hinos'); renderWork(); show();
+applyAwake();
 // link de convite: site/#chave=XXXX preenche a chave sozinho (o trecho depois do # nunca vai para o servidor) e é apagado do endereço
 const convite = /[#&]chave=([\w-]{16,64})/.exec(location.hash)?.[1];
 if (convite) {
