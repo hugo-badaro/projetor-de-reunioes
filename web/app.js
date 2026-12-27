@@ -350,13 +350,31 @@ function renderWork() {
     cur.kind === 'conteudos' ? `<button id="aDk">${ic('edit')}Editar slides</button>` : '',
     `<button id="aGo" class="pri">${ic('play')}Projetar do início</button>`
   ].join('');
-  w.innerHTML = `<div class="whead"><div class="ttl"><div class="k">${esc(cur.label)}</div><h1>${esc(cur.title)}</h1>${cur.ref ? `<div class="a ref">${esc(cur.ref)}</div>` : ''}${cur.sub || cur.ini ? `<div class="a">${esc(cur.sub || '')}${cur.ini ? ` <span class="ini" title="${T('Iniciais do autor no hinário')}">${esc(cur.ini)}</span>` : ''}</div>` : ''}${cur.nota?.length ? `<div class="nota"><b>${T('Observação do hinário')}:</b> ${esc(cur.nota.join(' '))}</div>` : ''}</div><div class="wact">${acts}</div></div>
+  w.innerHTML = `<div class="whead"><div class="ttl"><div class="k">${esc(cur.label)}</div><h1>${esc(cur.title)}</h1>${melHTML(cur)}${estudoHTML(cur)}${cur.ref ? `<div class="a ref">${esc(cur.ref)}</div>` : ''}${cur.sub || cur.ini ? `<div class="a">${esc(cur.sub || '')}${cur.ini ? ` <span class="ini" title="${T('Iniciais do autor no hinário')}">${esc(cur.ini)}</span>` : ''}</div>` : ''}${cur.nota?.length ? `<div class="nota"><b>${T('Observação do hinário')}:</b> ${esc(cur.nota.join(' '))}</div>` : ''}</div><div class="wact">${acts}</div></div>
     <div class="slides${bib ? ' verses' : ''}">${cur.slides.map((s, i) => bib
       ? `<div class="verse" data-i="${i}"><b>${s.num}</b><span>${richHTML(s.text, 'bible')}</span><span class="tag">${T('NO AR')}</span></div>`
       : cardHTML(s, i)).join('')}</div>`;
   show();
 }
+// estudo do livro (autor, contexto, Cristo no livro, ligações, pregação) e profecias sobre Cristo ligadas ao livro aberto
+function estudoHTML(it) {
+  const e = it.kind === 'biblia' && window.ESTUDO?.[it.bi]; if (!e) return '';
+  const ab = ABBR[it.bi], re = new RegExp(`(^|[ ;])${ab} `);
+  const pf = (window.PROFECIAS || []).filter(p => re.test(p[1]) || re.test(p[2]));
+  const R = [['Autor e data', e.a], ['Contexto histórico', e.c], ['Objetivo e temas', e.o], ['Cristo no livro e profecias', e.x], ['Ligações com outros livros', e.l], ['Apoio para pregação e ensino', e.p]];
+  return `<details class="est"><summary>${ic('book')}${T('Estudo do livro')}</summary><dl>${R.map(([k, v]) => `<dt>${T(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${pf.length ? `<h4>${T('Profecias sobre Cristo ligadas a este livro')}</h4><ul class="prof">${pf.map(p => `<li><b>${esc(p[0])}</b><span>${T('Anunciado em')} ${esc(p[1])} · ${T('cumprido em')} ${esc(p[2])}</span></li>`).join('')}</ul>` : ''}<p class="note">${T('Texto de apoio do projeto. Confira sempre na Bíblia; datas e autoria têm variações entre os estudiosos.')}</p></details>`;
+}
+// links para ouvir a melodia do hino (gravações do site Hinos e Cânticos e vídeos do YouTube); só apontamos, nada é copiado
+function melHTML(it) {
+  const m = it.kind === 'hinos' && window.MELODIAS?.[it.song?.n]; if (!m) return '';
+  const L = [];
+  for (const [rot, u] of m.a || []) L.push([`${ic('play')}${T('Ouvir a gravação')}${rot ? ' · ' + T(rot) : ''}`, u]);
+  if (m.y?.['4v']) L.push([`${ic('play')}${T('YouTube: 4 vozes')}`, m.y['4v']]);
+  if (m.y?.pb) L.push([`${ic('play')}${T('YouTube: playback')}`, m.y.pb]);
+  return `<div class="mel"><b>${T('Não sabe a melodia?')}</b> ${L.map(([t, u]) => `<a href="${esc(u)}" data-ext="1" title="${esc(u)}">${t}</a>`).join('')}</div>`;
+}
 $('#work').addEventListener('click', e => {
+  const x = e.target.closest('a[data-ext]'); if (x) {e.preventDefault(); return openLink(x.href)}
   const s = e.target.closest('[data-i]'); if (s) return project(cur, +s.dataset.i);
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'aQ') {toggleQ(cur.kind === 'biblia' ? `${cur.key}:${live?.item.key === cur.key ? live.idx : 0}` : cur.key); renderWork()}
