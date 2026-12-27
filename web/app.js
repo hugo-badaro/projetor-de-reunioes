@@ -349,11 +349,12 @@ function renderWork() {
     cur.kind === 'hinos' || cur.kind === 'louvores' ? `<button id="aDup" title="Cria uma cópia na aba Novos para editar">${ic('copy')}Copiar e editar</button>` : '',
     cur.kind === 'minhas' ? `<button id="aEd">${ic('edit')}Editar</button>` : '',
     cur.kind === 'conteudos' ? `<button id="aDk">${ic('edit')}Editar slides</button>` : '',
+    bib && window.recBtns ? recBtns() : '',
     `<button id="aGo" class="pri">${ic('play')}Projetar do início</button>`
   ].join('');
-  w.innerHTML = `<div class="whead"><div class="ttl"><div class="k">${esc(cur.label)}</div><h1>${esc(cur.title)}</h1>${melHTML(cur)}${estudoHTML(cur)}${cur.ref ? `<div class="a ref">${esc(cur.ref)}</div>` : ''}${cur.sub || cur.ini ? `<div class="a">${esc(cur.sub || '')}${cur.ini ? ` <span class="ini" title="${T('Iniciais do autor no hinário')}">${esc(cur.ini)}</span>` : ''}</div>` : ''}${cur.nota?.length ? `<div class="nota"><b>${T('Observação do hinário')}:</b> ${esc(cur.nota.join(' '))}</div>` : ''}</div><div class="wact">${acts}</div></div>
+  w.innerHTML = `<div class="whead"><div class="ttl"><div class="k">${esc(cur.label)}</div><h1>${esc(cur.title)}</h1>${melHTML(cur)}${cur.ref ? `<div class="a ref">${esc(cur.ref)}</div>` : ''}${cur.sub || cur.ini ? `<div class="a">${esc(cur.sub || '')}${cur.ini ? ` <span class="ini" title="${T('Iniciais do autor no hinário')}">${esc(cur.ini)}</span>` : ''}</div>` : ''}${cur.nota?.length ? `<div class="nota"><b>${T('Observação do hinário')}:</b> ${esc(cur.nota.join(' '))}</div>` : ''}</div><div class="wact">${acts}</div>${estudoHTML(cur)}</div>
     <div class="slides${bib ? ' verses' : ''}">${cur.slides.map((s, i) => bib
-      ? `<div class="verse" data-i="${i}"><b>${s.num}</b><span>${richHTML(s.text, 'bible')}</span><span class="tag">${T('NO AR')}</span></div>`
+      ? `<div class="verse" data-i="${i}"><b>${s.num}</b><span>${richHTML(s.text, 'bible')}</span>${window.vxBtns ? vxBtns(cur.bi, cur.ci, i) : ''}<span class="tag">${T('NO AR')}</span></div><div class="vxbox" data-vb="${i}" hidden></div>`
       : cardHTML(s, i)).join('')}</div>`;
   show();
 }
@@ -389,7 +390,6 @@ function melHTML(it) {
 }
 $('#work').addEventListener('click', e => {
   const pj = e.target.closest('[data-pj]'); if (pj && cur?.kind === 'biblia') {e.preventDefault(); return project(estudoItem(cur.bi), +pj.dataset.pj)}
-  const x = e.target.closest('a[data-ext]'); if (x) {e.preventDefault(); return openLink(x.href)}
   const lb = e.target.closest('img[data-lb]'); if (lb) {  // amplia o mapa/foto; clique ou Esc fecha
     const d = document.createElement('div'); d.className = 'lb'; d.innerHTML = `<img src="${lb.src}" alt="${esc(lb.alt)}"><p>${esc(lb.alt)}</p>`;
     const off = () => {d.remove(); document.removeEventListener('keydown', k, true)}, k = ev => {if (ev.key === 'Escape') {ev.stopPropagation(); off()}};
@@ -1204,6 +1204,9 @@ if (convite) {
   toast('Chave recebida. Baixando as Bíblias do api.bible… (veja em Configurações › Letras no telão)');
   setTimeout(async () => {await apiVersoes(); if (apiVers) apiAutoBaixar()}, 1500);
 } else setTimeout(apiAuto, 4000);
+// ponte para recursos.js (versículos relacionados, profecias, cronologia), que roda fora desta função
+window.PC = {ABBR, $, $$, T, esc, ic, project, openItem, loadScript, get BIB() {return BIB}, get cur() {return cur}};
+dispatchEvent(new Event('pc-ready')); if (cur) renderWork();
 I18N.start();
 document.fonts?.ready.then(() => show());
 })();
