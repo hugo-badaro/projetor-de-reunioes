@@ -362,7 +362,9 @@ function estudoHTML(it) {
   const ab = ABBR[it.bi], re = new RegExp(`(^|[ ;])${ab} `);
   const pf = (window.PROFECIAS || []).filter(p => re.test(p[1]) || re.test(p[2]));
   const R = [['Autor e data', e.a], ['Contexto histórico', e.c], ['Objetivo e temas', e.o], ['Cristo no livro e profecias', e.x], ['Ligações com outros livros', e.l], ['Apoio para pregação e ensino', e.p]];
-  return `<details class="est"><summary>${ic('book')}${T('Estudo do livro')}</summary><dl>${R.map(([k, v]) => `<dt>${T(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${pf.length ? `<h4>${T('Profecias sobre Cristo ligadas a este livro')}</h4><ul class="prof">${pf.map(p => `<li><b>${esc(p[0])}</b><span>${T('Anunciado em')} ${esc(p[1])} · ${T('cumprido em')} ${esc(p[2])}</span></li>`).join('')}</ul>` : ''}<p class="note">${T('Texto de apoio do projeto. Confira sempre na Bíblia; datas e autoria têm variações entre os estudiosos.')}</p></details>`;
+  const EI = window.ESTUDO_IMG, ims = (EI?.livro[it.bi] || []).map(k => EI.img[k]).filter(Boolean);
+  const figs = ims.length ? `<h4>${T('Mapas e fotos')}</h4><div class="figs">${ims.map(i => `<figure><img loading="lazy" src="estudo-img/${esc(i.f)}" alt="${esc(i.t)}" data-lb="${esc(i.f)}" title="${T('Clique para ampliar')}"><figcaption><b>${esc(i.t)}</b><span>${esc(i.c)} · ${esc(i.l)} · <a href="${esc(i.u)}" data-ext="1">Wikimedia Commons</a></span></figcaption></figure>`).join('')}</div>` : '';
+  return `<details class="est"><summary>${ic('book')}${T('Estudo do livro')}</summary><dl>${R.map(([k, v]) => `<dt>${T(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${figs}${pf.length ? `<h4>${T('Profecias sobre Cristo ligadas a este livro')}</h4><ul class="prof">${pf.map(p => `<li><b>${esc(p[0])}</b><span>${T('Anunciado em')} ${esc(p[1])} · ${T('cumprido em')} ${esc(p[2])}</span></li>`).join('')}</ul>` : ''}<p class="note">${T('Texto de apoio do projeto. Confira sempre na Bíblia; datas e autoria têm variações entre os estudiosos.')}</p></details>`;
 }
 // links para ouvir a melodia do hino (gravações do site Hinos e Cânticos e vídeos do YouTube); só apontamos, nada é copiado
 function melHTML(it) {
@@ -375,6 +377,11 @@ function melHTML(it) {
 }
 $('#work').addEventListener('click', e => {
   const x = e.target.closest('a[data-ext]'); if (x) {e.preventDefault(); return openLink(x.href)}
+  const lb = e.target.closest('img[data-lb]'); if (lb) {  // amplia o mapa/foto; clique ou Esc fecha
+    const d = document.createElement('div'); d.className = 'lb'; d.innerHTML = `<img src="${lb.src}" alt="${esc(lb.alt)}"><p>${esc(lb.alt)}</p>`;
+    const off = () => {d.remove(); document.removeEventListener('keydown', k, true)}, k = ev => {if (ev.key === 'Escape') {ev.stopPropagation(); off()}};
+    d.onclick = off; document.addEventListener('keydown', k, true); document.body.append(d); return;
+  }
   const s = e.target.closest('[data-i]'); if (s) return project(cur, +s.dataset.i);
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'aQ') {toggleQ(cur.kind === 'biblia' ? `${cur.key}:${live?.item.key === cur.key ? live.idx : 0}` : cur.key); renderWork()}

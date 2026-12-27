@@ -160,6 +160,8 @@ Object.assign(EN, {
  "Baixar o instalador": "Download the installer",
  "Procurar atualização": "Check for updates",
  "Estudo do livro": "Book study",
+ "Mapas e fotos": "Maps and photos",
+ "Clique para ampliar": "Click to enlarge",
  "Autor e data": "Author and date",
  "Contexto histórico": "Historical background",
  "Objetivo e temas": "Purpose and themes",
